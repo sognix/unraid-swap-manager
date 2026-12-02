@@ -29,6 +29,23 @@ minimum 5, default 30) and the range the graph shows, with their own Default/Sav
 With the history on, the dashboard tile shows the same graph instead of the usage ring.
 A bar below the graph shows the current usage, on both the settings page and the dashboard.
 
+Choosing the location: the Locations list under Path shows every mounted pool, array disk
+and unassigned disk with its media type (NVMe, SSD or HDD, read from the drive), filesystem,
+free space and a verdict with the reason - the same verdicts as the table below. "Use" fills
+Path with a hidden top-level folder on that location (for example `/mnt/cache/.swap`), which
+the mover never touches.
+
+Swap priority: the swapfile is enabled with `swapon -p <priority>` (default 10, set under Swap
+Settings). The ZRAM plugin puts its zram swap at priority 100 and its own disk swap at 10
+(`src/zram_init.sh` lines 251 and 303 in
+[johnpwhite/unraid-plg-zram](https://github.com/johnpwhite/unraid-plg-zram/blob/d6a886c/src/zram_init.sh#L251)),
+so with both installed the kernel fills zram first and uses the disk only for the overflow.
+
+Mover recheck: the mover check at Create and Enable cannot see a share setting that changes
+later. A cron entry the plugin installs (`/boot/config/plugins/swap-manager/swap-manager.cron`,
+every 5 minutes) checks the active swapfile again and sends one alert when the mover would
+now move it. It does not repeat the alert until the problem has been fixed and comes back.
+
 Changing the size: Disable → change size → Create. There is no resize; creating a new
 swapfile replaces the old one (only possible while swap is disabled).
 
@@ -46,6 +63,15 @@ swapfile replaces the old one (only possible while swap is disabled).
 | Unassigned Device (XFS) | ✅ | A clean way; the mount point is shown in the UD tab |
 | USB boot stick (`/boot`) | ❌ | FAT/exFAT do not support swapfiles; flash wear |
 | Network shares (NFS/SMB, `/mnt/remotes`) | ❌ | No fixed block mapping; the kernel refuses swapfiles there |
+
+The Locations list on the settings page applies this table:
+
+| Verdict | When | Example |
+|---|---|---|
+| recommended | NVMe or SSD on xfs, ext4 or single-device btrfs | `/mnt/cache/.swap` on an NVMe pool |
+| possible | HDD-only pool or unassigned disk (or a media type that could not be detected) | `/mnt/disks/backup_hdd/.swap` |
+| discouraged | array disk (parity writes, spin-up); btrfs with several devices and the `single` data profile | `/mnt/disk1/.swap` |
+| not possible | btrfs with several devices and a RAID data profile, ZFS (as a file), `/mnt/user`, FAT/exFAT/NTFS, network shares | `/mnt/user/system/swap` |
 
 **Warning about a ZFS zvol:** per the OpenZFS FAQ, even a zvol as a swap device is
 **not deadlock-safe** on Linux (openzfs/zfs#7734). The plugin creates it as the FAQ
@@ -93,6 +119,7 @@ itself.
 swap-manager.plg                  installer manifest (downloads files/ from the version tag)
 icon.png                          icon for Community Applications
 tools/update-sha256.sh            release helper: SHA256 of every downloaded file into the plg
+tools/test-locations.sh           tests the location list and the mover check against a fake sysfs (no Unraid needed)
 files/README.md                   plugin description (shown in the plugin manager card)
 files/default.cfg                 default settings
 files/SwapManager.page            Settings → User Utilities → Swap Manager
@@ -102,6 +129,7 @@ files/scripts/sampler.sh          background sampler for the usage history (24h 
 files/scripts/lib/utils.sh        shared helpers (config validation, notifications, state checks)
 files/scripts/lib/swapon.sh       create/enable/autostart logic
 files/scripts/lib/swapoff.sh      disable/manual-off/autostop logic
+files/scripts/lib/locations.sh    candidate locations with media type and verdict (settings page list)
 files/event/disks_mounted         emhttpd hook: enable swap after the array mounted the pools
 files/event/started               emhttpd hook: second autostart attempt (swapfiles on Unassigned Devices)
 files/event/stopping_svcs         emhttpd hook: disable swap before UD and the array unmount their disks

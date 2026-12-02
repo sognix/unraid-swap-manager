@@ -47,6 +47,7 @@ exit 0
 <FILE Name="&cache;/sampler.sh"><URL>&raw;/scripts/sampler.sh</URL><SHA256>e21cb9fa6bce34593fec780c3674e760c4741515a59fa80eb6ebdab1a06340a5</SHA256></FILE>
 <FILE Name="&cache;/utils.sh"><URL>&raw;/scripts/lib/utils.sh</URL><SHA256>d3bbe33498127f25635f89c140f6805284a9e793c485b856bc7ae7e019056754</SHA256></FILE>
 <FILE Name="&cache;/swapon.sh"><URL>&raw;/scripts/lib/swapon.sh</URL><SHA256>730449cf514a6bb2a2394e06caa111275ef6b83cc7dad5f659e7d09783d33a91</SHA256></FILE>
+<FILE Name="&cache;/locations.sh"><URL>&raw;/scripts/lib/locations.sh</URL><SHA256>47f1c6bc236ea6d25586e782686e003ab71c2ae3084919b76107a81dc5c94ac3</SHA256></FILE>
 <FILE Name="&cache;/swapoff.sh"><URL>&raw;/scripts/lib/swapoff.sh</URL><SHA256>4256e0b615d56ab1fa70b8df91a96d9f26aba4d6c91efe2798d2685f0f0f273a</SHA256></FILE>
 <FILE Name="&cache;/exec.php"><URL>&raw;/include/exec.php</URL><SHA256>319f8df622789e6cb5ebf12dba8e7949f936d2294798d5b2fc44508e7a92bdd7</SHA256></FILE>
 <FILE Name="&cache;/sparkline.php"><URL>&raw;/include/sparkline.php</URL><SHA256>0a5dea04c8d9a0d2e29fdb47d8e96a2c7cb3110afd4708c716cda4a10c14c6ec</SHA256></FILE>
@@ -65,6 +66,7 @@ exit 0
 <FILE Name="&plugdir;/scripts/sampler.sh" Mode="0755"><LOCAL>&cache;/sampler.sh</LOCAL></FILE>
 <FILE Name="&plugdir;/scripts/lib/utils.sh"><LOCAL>&cache;/utils.sh</LOCAL></FILE>
 <FILE Name="&plugdir;/scripts/lib/swapon.sh"><LOCAL>&cache;/swapon.sh</LOCAL></FILE>
+<FILE Name="&plugdir;/scripts/lib/locations.sh"><LOCAL>&cache;/locations.sh</LOCAL></FILE>
 <FILE Name="&plugdir;/scripts/lib/swapoff.sh"><LOCAL>&cache;/swapoff.sh</LOCAL></FILE>
 <FILE Name="&plugdir;/include/exec.php"><LOCAL>&cache;/exec.php</LOCAL></FILE>
 <FILE Name="&plugdir;/include/sparkline.php"><LOCAL>&cache;/sparkline.php</LOCAL></FILE>
@@ -89,6 +91,20 @@ exit 0
 </INLINE>
 </FILE>
 
+<!-- 4b. Cron: every 5 minutes check whether a share change made the active swapfile movable by the mover (one alert, see
+        recheck in utils.sh). Cron instead of the history sampler, because that one only runs when history=yes -->
+<FILE Run="/bin/bash">
+<INLINE>
+<![CDATA[
+echo '*/5 * * * * /usr/local/emhttp/plugins/swap-manager/scripts/swapctl.sh recheck >/dev/null 2>&1' >/boot/config/plugins/swap-manager/swap-manager.cron
+# update_cron only reads the cron files of plugins that are already listed in /var/log/plugins, which the plugin
+# manager does after the install: run it a few seconds later, detached
+setsid nohup bash -c 'sleep 5; /usr/local/sbin/update_cron' >/dev/null 2>&1 </dev/null &
+exit 0
+]]>
+</INLINE>
+</FILE>
+
 <!-- 5. Uninstall: swap off (abort on failure - an orphaned active swapfile would hang the
         array stop), cache gone. swap-manager.cfg and the swapfile itself deliberately stay -->
 <FILE Run="/bin/bash" Method="remove">
@@ -99,6 +115,8 @@ pid=$(cat /var/lib/swap-manager/sampler.pid 2>/dev/null)
 [ -n "$pid" ] && grep -qsF sampler.sh /proc/$pid/cmdline && kill $pid
 find /boot/config/plugins/swap-manager -mindepth 1 -maxdepth 1 -type d -exec rm -rf {} +
 rm -rf /usr/local/emhttp/plugins/swap-manager /var/lib/swap-manager
+rm -f /boot/config/plugins/swap-manager/swap-manager.cron
+/usr/local/sbin/update_cron
 exit 0
 ]]>
 </INLINE>

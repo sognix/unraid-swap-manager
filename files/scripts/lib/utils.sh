@@ -63,13 +63,14 @@ load() {
   SIZE_GB=$(cfg size_gb);     LOCATION=$(cfg location);   NAME=$(cfg name)
   FS=$(cfg fs);               ZPOOL=$(cfg zpool);         AUTOSTART=$(cfg autostart)
   NOTIFY_INFO=$(cfg notify_info)
-  SWAPPINESS=$(cfg swappiness); BIND_MODE=$(cfg bind_mode)
+  SWAPPINESS=$(cfg swappiness); BIND_MODE=$(cfg bind_mode); PRIORITY=$(cfg priority)
 
   # tolerate trailing whitespace and slashes from the form input
   LOCATION=$(printf '%s' "$LOCATION" | sed -e 's/[[:space:]]*$//' -e 's|/*$||')
 
   [[ $SIZE_GB =~ ^[0-9]{1,4}$ ]] && SIZE_GB=$((10#$SIZE_GB)) && ((SIZE_GB >= 1 && SIZE_GB <= 128)) || die "size_gb: 1-128 only"
   [[ $SWAPPINESS =~ ^[0-9]{1,3}$ ]] && SWAPPINESS=$((10#$SWAPPINESS)) && ((SWAPPINESS <= 200)) || die "swappiness: 0-200 only"
+  [[ $PRIORITY =~ ^[0-9]{1,5}$ ]] && PRIORITY=$((10#$PRIORITY)) && ((PRIORITY <= 32767)) || die "priority: 0-32767 only"
   [[ $NAME =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || die "name: only A-Z a-z 0-9 _ . -"
   [[ $ZPOOL =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || die "zpool: invalid name"
   [[ $FS =~ ^(auto|zfs)$ ]] || die "fs: auto|zfs only"
@@ -104,21 +105,45 @@ load() {
 #   use cache=yes:    moves /mnt/<primary pool>/<share>            -> secondary
 #   use cache=prefer: moves /mnt/<secondary pool or diskN>/<share> -> primary pool
 # Never moved: files directly at /mnt/<pool>/ and hidden top-level dirs (/mnt/cache/.swap).
-mover_check() {
+# mover_movable: succeeds (and sets MOVER_SHARE, MOVER_ROOT) when the mover would move $LOCATION
+mover_movable() {
   local _ mnt root share cfg use p1 p2
   IFS=/ read -r _ mnt root share _ <<<"$LOCATION"
-  [ "$mnt" = mnt ] && [ -n "$share" ] && [[ $share != .* ]] || return 0
+  [ "$mnt" = mnt ] && [ -n "$share" ] && [[ $share != .* ]] || return 1
   cfg=/boot/config/shares/$share.cfg
-  [ -f "$cfg" ] || return 0
+  [ -f "$cfg" ] || return 1
   use=$(grep -m1 '^shareUseCache=' "$cfg" | cut -d'"' -f2)
   p1=$(grep -m1 '^shareCachePool=' "$cfg" | cut -d'"' -f2)
   p2=$(grep -m1 '^shareCachePool2=' "$cfg" | cut -d'"' -f2)
   case $use in
-    yes) [ "$root" = "$p1" ] || return 0 ;;
-    prefer) if [ -n "$p2" ]; then [ "$root" = "$p2" ] || return 0; else [[ $root == disk[0-9]* ]] || return 0; fi ;;
-    *) return 0 ;;
+    yes) [ "$root" = "$p1" ] || return 1 ;;
+    prefer) if [ -n "$p2" ]; then [ "$root" = "$p2" ] || return 1; else [[ $root == disk[0-9]* ]] || return 1; fi ;;
+    *) return 1 ;;
   esac
-  die "share '$share' has a mover action that moves $LOCATION - the mover would move the swapfile away. Use a share without secondary storage or a hidden top-level directory such as /mnt/$root/.swap"
+  MOVER_SHARE=$share MOVER_ROOT=$root
+}
+
+mover_check() {
+  mover_movable || return 0
+  die "share '$MOVER_SHARE' has a mover action that moves $LOCATION - the mover would move the swapfile away. Use a share without secondary storage or a hidden top-level directory such as /mnt/$MOVER_ROOT/.swap"
+}
+
+# A share setting can change while swap is active (mover_check only runs at create and enable).
+# Called every few minutes by cron (swap-manager.cron, see the plg): when the active swapfile has
+# become movable, send ONE alert; the marker file keeps it from repeating on every run.
+recheck() {
+  if ! recorded_active; then rm -f "$DATA/mover_alerted"; return 0; fi
+  ( load ) >/dev/null 2>&1 || return 0
+  load
+  [ "$FS" = zfs ] && return 0
+  if mover_movable; then
+    [ -e "$DATA/mover_alerted" ] && return 0
+    echo "$SWAPPATH" >"$DATA/mover_alerted"
+    echo "$(date '+%F %T') WARNING: share '$MOVER_SHARE' now has a mover action that moves the active swapfile $SWAPPATH" >>"$LOG"
+    notify alert "Swap Manager: the mover can move the active swapfile" "share '$MOVER_SHARE' now moves files off $LOCATION, and the active swapfile $SWAPPATH is one of them. Disable swap and move the swapfile to a hidden top-level folder such as /mnt/$MOVER_ROOT/.swap, or give the share no secondary storage."
+  else
+    rm -f "$DATA/mover_alerted"
+  fi
 }
 
 loopdev() { losetup -j "$SWAPPATH" 2>/dev/null | cut -d: -f1 | head -n1; }

@@ -7,6 +7,27 @@ Tag="icon-nvme"
 $plugin = 'swap-manager';
 $cfg = parse_plugin_cfg($plugin);   // default.cfg + /boot/config/plugins/swap-manager/swap-manager.cfg
 $h = fn($k) => htmlspecialchars($cfg[$k] ?? '', ENT_QUOTES);
+
+// Candidate locations for the swapfile: one line per mounted location, built by swapctl.sh (lib/locations.sh)
+// when the page loads. Fields: path, kind, media, filesystem, layout, free GB, verdict, reason
+function swap_locations_table() {
+  $out = shell_exec('/usr/local/emhttp/plugins/swap-manager/scripts/swapctl.sh locations 2>/dev/null');
+  $mark = ['recommended' => ['&#10003;', '#2e7d32'], 'possible' => ['~', ''], 'discouraged' => ['!', '#e67e22'], 'not possible' => ['&#10007;', '#c0392b']];
+  $rows = '';
+  foreach (explode("\n", trim((string)$out)) as $l) {
+    $f = explode("\t", $l);
+    if (count($f) != 8) continue;
+    [$path, $kind, $media, $fs, $layout, $free, $verdict, $reason] = array_map(fn($x) => htmlspecialchars($x, ENT_QUOTES), $f);
+    $ok = $verdict !== 'not possible';
+    $sym = $mark[$f[6]] ?? ['', ''];
+    $btn = $ok ? "<input type=\"button\" value=\"" . _('Use') . "\" onclick=\"swapUseLocation('$path/.swap')\">" : '';
+    $detail = $fs . ($layout !== '-' ? " ($layout)" : '');
+    $rows .= "<tr><td>$btn</td><td><code>$path</code></td><td>$media</td><td>$detail</td><td>{$free} GB</td>"
+          . "<td style=\"white-space:normal; min-width:22em; color:{$sym[1]}\"><strong>{$sym[0]} $verdict</strong><br><span style=\"opacity:0.85\">$reason</span></td></tr>";
+  }
+  if ($rows === '') return '<em>' . _('No mounted locations found - start the array first.') . '</em>';
+  return '<table id="swaploc" style="width:100%"><thead><tr><th></th><th>' . _('Location') . '</th><th>' . _('Media') . '</th><th>' . _('Filesystem') . '</th><th>' . _('Free') . '</th><th>' . _('Verdict and why') . '</th></tr></thead><tbody>' . $rows . '</tbody></table>';
+}
 ?>
 <form markdown="1" method="POST" action="/update.php" target="progressFrame">
 <input type="hidden" name="#file" value="swap-manager/swap-manager.cfg">
@@ -68,6 +89,20 @@ _(Path)_:
 > such locations are refused. A hidden top-level directory such as
 > /mnt/cache/.swap is never touched by the mover.
 
+_(Locations)_:
+: <?=swap_locations_table()?>
+
+> Mounted locations the swapfile could go to, with the media type (NVMe, SSD or HDD,
+> read from the drive), the filesystem, the free space and a verdict with the reason.
+> Use fills Path with a hidden top-level folder on that location (for example
+> /mnt/cache/.swap), which the mover never touches. recommended: NVMe or SSD on xfs, ext4
+> or single-device btrfs, no parity writes and no spin-up. possible: an HDD-only pool or
+> unassigned disk, slow and always spinning while swap is used. discouraged: an array disk
+> (/mnt/diskN), because every swap write goes through parity and the disk spins up. not
+> possible: multi-device btrfs RAID (kernel: "swapfile must have single data profile"),
+> ZFS (use the zvol option), /mnt/user, FAT and network shares. The list is read when the
+> page loads; reload it after mounting a disk.
+
 _(File name)_:
 : <input type="text" name="#name" value="<?=$h('name')?>">
 
@@ -101,6 +136,15 @@ _(vm.swappiness, 0-200)_:
 > saves and applies it immediately. The value is set whenever this plugin enables
 > swap.
 
+_(Swap priority, 0-32767)_:
+: <input type="number" name="#priority" class="narrow" min="0" max="32767" value="<?=$h('priority')?>">
+
+> Priority of the swapfile when this plugin enables it (swapon -p). The kernel fills
+> swap with the highest priority first and uses lower ones only when that one is full.
+> The default 10 is below zram swap (priority 100 in the ZRAM plugin), so the disk only
+> gets what zram cannot hold. Save priority stores it; it applies the next time swap is
+> enabled (Disable, then Enable).
+
 _(Binding)_:
 : <select name="#bind_mode">
   <?=mk_option($cfg['bind_mode'], 'direct', _('direct (recommended)'))?>
@@ -113,10 +157,11 @@ _(Binding)_:
 > see the full warning below.
 
 > Default fills all fields of this section with their default values without
-> saving them: Save swappiness stores the swappiness, Create swapfile the others.
+> saving them: Save swappiness stores the swappiness, Save priority the priority,
+> Create swapfile the others.
 
 <input type="button" value="_(Default)_" onclick="swapSettingsDefault()">
-: <input type="button" value="_(Save swappiness)_" onclick="swapSwappiness()">
+: <span style="display:flex; flex-wrap:wrap; gap:8px;"><input type="button" value="_(Save swappiness)_" onclick="swapSwappiness()"><input type="button" value="_(Save priority)_" onclick="swapPriority()"></span>
 
 &nbsp;
 : <span style="display:flex; flex-wrap:wrap; gap:8px;"><input type="button" id="btn-create" value="_(Create swapfile)_" onclick="swapAction('create')"><input type="button" id="btn-on" value="_(Enable)_" onclick="swapAction('on')" disabled><input type="button" id="btn-off" value="_(Disable)_" onclick="swapAction('off')" disabled><input type="button" id="btn-delete" value="_(Delete swapfile)_" onclick="swapAction('delete')" disabled></span>
@@ -245,13 +290,23 @@ function swapFillDefaults(keys) {
 }
 // Default only fills in the values, nothing is stored until Save swappiness or Create swapfile
 function swapSettingsDefault() {
-  swapFillDefaults(['size_gb', 'location', 'name', 'fs', 'zpool', 'swappiness', 'bind_mode']);
+  swapFillDefaults(['size_gb', 'location', 'name', 'fs', 'zpool', 'swappiness', 'priority', 'bind_mode']);
   $('select[name="#bind_mode"]').trigger('change'); // updates the loop mode warning
 }
 function swapSwappiness() { // the swappiness field has its own save button - the only writer for this value
   $.post(swapAjax, {action: 'swappiness', swappiness: $('input[name="#swappiness"]').val()},
     function(r) { swapMsg(r, !/invalid|Error/i.test(r)); })
    .fail(function(x) { swapMsg('Error ' + x.status, false); });
+}
+function swapPriority() { // like swappiness: own save button, applied the next time swap is enabled
+  $.post(swapAjax, {action: 'priority', priority: $('input[name="#priority"]').val()},
+    function(r) { swapMsg(r, true); })
+   .fail(function(x) { swapMsg(x.responseText || 'Error ' + x.status, false); });
+}
+// Use in the locations table: the hidden top-level folder of that location goes into Path
+function swapUseLocation(path) {
+  $('input[name="#location"]').val(path);
+  swapMsg('Path set to ' + path + ' - press Create swapfile to use it', true);
 }
 // the history fields have their own buttons, like swappiness: Default only fills in the
 // defaults, Save stores them and restarts/stops the sampler
