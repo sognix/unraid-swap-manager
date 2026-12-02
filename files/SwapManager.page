@@ -7,7 +7,9 @@ Tag="icon-nvme"
 $plugin = 'swap-manager';
 $cfg = parse_plugin_cfg($plugin);   // default.cfg + /boot/config/plugins/swap-manager/swap-manager.cfg
 $h = fn($k) => htmlspecialchars($cfg[$k] ?? '', ENT_QUOTES);
+require_once '/usr/local/emhttp/plugins/swap-manager/include/docker.php';
 ?>
+<?=swap_manager_docker_notice_html()?>
 <form markdown="1" method="POST" action="/update.php" target="progressFrame">
 <input type="hidden" name="#file" value="swap-manager/swap-manager.cfg">
 

@@ -29,6 +29,16 @@ minimum 5, default 30) and the range the graph shows, with their own Default/Sav
 With the history on, the dashboard tile shows the same graph instead of the usage ring.
 A bar below the graph shows the current usage, on both the settings page and the dashboard.
 
+Docker notice: when swap is active, the settings page (and a line on the dashboard tile) lists the
+running containers that have a memory limit but unlimited swap (in the container's cgroup:
+`memory.max` is a number and `memory.swap.max` is `max`), with the swap each one uses right now. If
+Docker reports "No swap limit support" (dockerd in the root cgroup,
+[moby/moby#51480](https://github.com/moby/moby/issues/51480)) the notice says Docker cannot apply swap
+limits here; otherwise the container was created before swap limits worked, or with `--memory-swap -1`,
+and has to be recreated (Apply in its template). It is worked out when the page loads (the result is
+kept for 30 seconds), never by the sampler, and needs cgroup v2 (nothing is shown on cgroup v1).
+With Docker stopped, without swap, or with no affected container, nothing is shown.
+
 Changing the size: Disable → change size → Create. There is no resize; creating a new
 swapfile replaces the old one (only possible while swap is disabled).
 
@@ -107,6 +117,7 @@ files/event/started               emhttpd hook: second autostart attempt (swapfi
 files/event/stopping_svcs         emhttpd hook: disable swap before UD and the array unmount their disks
 files/event/unmounting_disks      emhttpd hook: safety net, disable swap before the array unmounts
 files/include/exec.php            AJAX endpoint (POST only)
+files/include/docker.php          Docker swap notice (settings page and dashboard tile)
 files/include/sparkline.php       dashboard swap ring + history data for the graph
 files/include/history.js          history graph (settings page + dashboard tile)
 ```
