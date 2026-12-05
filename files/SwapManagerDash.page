@@ -18,7 +18,10 @@ if ($history) {
 $dn = swap_manager_docker_notice();
 if ($dn !== null && $dn['containers']) {
   $n = count($dn['containers']);
-  $body .= "<tr><td style=\"font-size:0.9em\"><a href=\"/Dashboard/Settings/Utilities/SwapManager\" title=\"" . _('Docker reports no swap limit support: these containers can use all of the swap') . "\">&#9888; $n " . _('container(s) with a memory limit can use all of the swap') . "</a></td></tr>";
+  // same distinction as the notice on the settings page (swap_manager_docker_notice_html)
+  $dnTip = $dn['warning'] ? _('Docker reports no swap limit support: these containers can use all of the swap')
+                        : _('These containers were created before swap limits worked, or with --memory-swap -1: recreate them (Apply in the template)');
+  $body .= "<tr><td style=\"font-size:0.9em\"><a href=\"/Dashboard/Settings/Utilities/SwapManager\" title=\"" . htmlspecialchars($dnTip, ENT_QUOTES) . "\">&#9888; $n " . _('container(s) with a memory limit can use all of the swap') . "</a></td></tr>";
 }
 $mytiles['swap-manager']['column2'] = <<<EOT
 <tbody title="_(Swap Manager)_">
