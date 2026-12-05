@@ -60,7 +60,7 @@ fs_of() {
   findmnt -T "$p" -no "${2:-FSTYPE}"
 }
 
-# The location check, used by Create (load) and by the Locations list on the settings page
+# The location check, used by Create (load) and by the Path field on the settings page
 # (locations.sh), so both always give the same verdict. Sets FS (the filesystem really mounted
 # under the path), VERDICT and REASON; returns 1 when a swapfile is not possible there.
 #   not possible  load() refuses it (every action)
@@ -156,6 +156,61 @@ mover_check() {
     *) return 0 ;;
   esac
   die "share '$share' has a mover action that moves $LOCATION - the mover would move the swapfile away. Use a share without secondary storage or a hidden top-level directory such as /mnt/$root/.swap"
+}
+
+# Share folder: a visible top-level directory of a pool or an array disk (/mnt/<pool>/<share>/...,
+# /mnt/diskN/<share>/...). Unraid turns each of them into a user share, and as soon as the share has
+# secondary storage (now or after a later settings change) the mover may move the swapfile away.
+# Hidden top-level directories (/mnt/cache/.swap) are no shares; the mover never touches them.
+# Prints the share name; returns 1 when the path is not in a share folder. /mnt/user, /mnt/user0 and
+# the mount points that hold no shares (Unassigned Devices, remotes, ...) are no pools.
+share_of() { # $1=path
+  local _ mnt root share
+  IFS=/ read -r _ mnt root share _ <<<"$1"
+  [ "$mnt" = mnt ] && [ -n "$share" ] && [[ $share != .* ]] || return 1
+  case $root in user|user0|disks|remotes|rootshare|addons|RecycleBin) return 1 ;; esac
+  echo "$share"
+}
+
+# Pool (or diskN) behind a location, for the suggested hidden folder. A path on /mnt/user is
+# resolved through the symlink of an exclusive share; "cache" when nothing better is known.
+location_pool() { # $1=path
+  local _ mnt root
+  # -m: resolves the symlinks of the existing part, the rest of the path need not exist yet
+  IFS=/ read -r _ mnt root _ <<<"$(readlink -m "$1")"
+  if [ "$mnt" = mnt ] && [ -n "$root" ] && ! [[ $root =~ ^(user|user0|disks|remotes|rootshare|addons)$ ]]; then
+    echo "$root"
+  else
+    echo cache
+  fi
+}
+
+# What a NEW swapfile must not use: /mnt/user and share folders. Only create() refuses these. An
+# existing swapfile there keeps working (mover_check still guards Enable and autostart) and
+# status() shows location_note() instead: a refusal in load() would apply to every action, so an
+# update would stop the swap of everyone who chose such a path with an older version.
+# Prints the reason; returns 1 when the location is fine.
+location_unsafe() {
+  local share
+  case $LOCATION in
+    /mnt/user|/mnt/user/*|/mnt/user0|/mnt/user0/*)
+      echo "$LOCATION is on /mnt/user, Unraid's user share view. It reaches a pool only through the symlink of an exclusive share, which goes away as soon as the share gets secondary storage"
+      return 0 ;;
+  esac
+  share=$(share_of "$LOCATION") || return 1
+  echo "$LOCATION is in the folder of the share '$share' - the mover may move the swapfile away as soon as the share has secondary storage"
+}
+
+location_new_check() {
+  local why
+  why=$(location_unsafe) || return 0
+  die "$why. Use a hidden folder that is no share, e.g. /mnt/$(location_pool "$LOCATION")/.swap"
+}
+
+location_note() {
+  local why
+  why=$(location_unsafe) || return 0
+  echo "Note: $why. The swapfile keeps working as long as that does not happen (checked at Enable), but please create it again in a hidden folder that is no share, e.g. /mnt/$(location_pool "$LOCATION")/.swap: Disable, Delete swapfile, change Path, Create swapfile, Enable"
 }
 
 loopdev() { losetup -j "$SWAPPATH" 2>/dev/null | cut -d: -f1 | head -n1; }

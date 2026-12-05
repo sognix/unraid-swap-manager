@@ -8,6 +8,8 @@ create() {
   if recorded_active; then
     die "swap active: deactivate swap, delete old swapfile, create new swapfile, activate swap"
   fi
+  # new swapfiles only (before an existing one is replaced): no /mnt/user, no share folder
+  [ "$FS" = zfs ] || location_new_check
   if is_created; then
     if is_swapfile; then
       # only possible while swap is disabled (guarded above)

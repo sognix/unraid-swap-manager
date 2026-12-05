@@ -10,3 +10,6 @@ Thumbs.db
 # AI Files
 AI/PR.md
 AI/TESTSYSTEM.md
+# Local release helper (asks the local LLM for release notes)
+tools/release.py
+__pycache__/

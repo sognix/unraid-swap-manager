@@ -4,34 +4,30 @@ Icon="icon-nvme"
 Tag="icon-nvme"
 ---
 <?PHP
-// Candidate locations for the swapfile: one line per mounted location, built by swapctl.sh (lib/locations.sh)
-// when the page loads. Fields: path, kind, media, filesystem, layout, free GB, verdict, reason
-function swap_locations_table() {
+// Suggestions of the Path field: one <option> per mounted location a swapfile can go to, built by swapctl.sh
+// (lib/locations.sh) when the page loads. Fields: path, kind, media, filesystem, layout, free GB, verdict, reason.
+// The value is the hidden top-level folder of that location (never a share, the mover never touches it).
+function swap_location_options(): string {
   $out = shell_exec('/usr/local/emhttp/plugins/swap-manager/scripts/swapctl.sh locations 2>/dev/null');
-  $mark = ['recommended' => ['&#10003;', '#2e7d32'], 'possible' => ['~', ''], 'discouraged' => ['!', '#e67e22'], 'not possible' => ['&#10007;', '#c0392b']];
-  $rows = '';
+  $opts = '';
   foreach (explode("\n", trim((string)$out)) as $l) {
     $f = explode("\t", $l);
-    if (count($f) != 8) continue;
-    [$path, $kind, $media, $fs, $layout, $free, $verdict, $reason] = array_map(fn($x) => htmlspecialchars($x, ENT_QUOTES), $f);
-    $ok = $verdict !== 'not possible';
-    $sym = $mark[$f[6]] ?? ['', ''];
-    $js = htmlspecialchars(json_encode($f[0] . '/.swap'), ENT_QUOTES);   // JS string inside an HTML attribute
-    $btn = $ok ? "<input type=\"button\" value=\"" . _('Use') . "\" onclick=\"swapUseLocation($js)\">" : '';
-    $detail = $fs . ($layout !== '-' ? " ($layout)" : '');
-    $rows .= "<tr><td>$btn</td><td><code>$path</code></td><td>$media</td><td>$detail</td><td>{$free} GB</td>"
-          . "<td style=\"white-space:normal; min-width:22em; color:{$sym[1]}\"><strong>{$sym[0]} $verdict</strong><br><span style=\"opacity:0.85\">$reason</span></td></tr>";
+    if (count($f) != 8 || $f[6] === 'not possible') continue;
+    [$path, , $media, $fs, $layout, $free, $verdict] = $f;
+    $label = ($media !== '-' ? "$media, " : '') . $fs . ($layout !== '-' ? " ($layout)" : '') . ", $free GB free - $verdict";
+    $opts .= '<option value="' . htmlspecialchars("$path/.swap", ENT_QUOTES) . '" label="' . htmlspecialchars($label, ENT_QUOTES) . '">'
+           . htmlspecialchars($label, ENT_QUOTES) . '</option>';
   }
-  if ($rows === '') return '<em>' . _('No mounted locations found - start the array first.') . '</em>';
-  return '<table id="swaploc" style="width:100%"><thead><tr><th></th><th>' . _('Location') . '</th><th>' . _('Media') . '</th><th>' . _('Filesystem') . '</th><th>' . _('Free') . '</th><th>' . _('Verdict and why') . '</th></tr></thead><tbody>' . $rows . '</tbody></table>';
+  return $opts;
 }
 
 $plugin = 'swap-manager';
 $cfg = parse_plugin_cfg($plugin);   // default.cfg + /boot/config/plugins/swap-manager/swap-manager.cfg
 $h = fn($k) => htmlspecialchars($cfg[$k] ?? '', ENT_QUOTES);
 require_once '/usr/local/emhttp/plugins/swap-manager/include/docker.php';
+$dc = swap_manager_docker_containers();   // containers table below; the notice uses the same list
 ?>
-<?=swap_manager_docker_notice_html()?>
+<?=swap_manager_docker_notice_html($dc)?>
 <form markdown="1" method="POST" action="/update.php" target="progressFrame">
 <input type="hidden" name="#file" value="swap-manager/swap-manager.cfg">
 
@@ -82,33 +78,24 @@ _(Size in GB, 1-128)_:
 > full size to the disk, so make sure the pool has enough free space.
 
 _(Path)_:
-: <input type="text" name="#location" class="narrow" value="<?=$h('location')?>" placeholder="/mnt/cache/system/swap">
+: <input type="text" name="#location" class="narrow" list="swaploclist" autocomplete="off" value="<?=$h('location')?>" placeholder="/mnt/cache/.swap"> <span id="swaplocmsg" style="display:none; margin-left:12px;"></span><datalist id="swaploclist"><?=swap_location_options()?></datalist>
 
-> Directory that holds the swapfile, for example /mnt/cache/system/swap. Use a
-> direct pool path and never /mnt/user (FUSE overlay) or network shares: the
-> kernel refuses swapfiles there. The pool must be mounted and must match the
-> selected filesystem, otherwise creation refuses. The share must not have a mover
-> action that moves files off this disk (the mover would move the active swapfile);
-> such locations are refused. A hidden top-level directory such as
-> /mnt/cache/.swap is never touched by the mover.
+> Directory that holds the swapfile, for example /mnt/cache/.swap: a hidden
+> top-level directory on a pool. It is no share, so the mover never touches it.
+> Create refuses a share folder (a visible top-level directory such as
+> /mnt/cache/system, the mover may move it as soon as the share has secondary
+> storage) and /mnt/user. Network shares and other filesystems without swapfile
+> support are refused as well. The pool must be mounted. A swapfile that an older
+> version created in a share folder keeps working; the status shows a note.
+> The field suggests the hidden folder of every mounted pool, array disk and
+> unassigned disk, with its media type (read from the drive), filesystem and free
+> space. Next to the field a note appears when the path is not ideal or would be
+> refused, from the same checks Create runs: possible (HDD: slow, always spinning),
+> discouraged (array disk: parity writes and spin-up; Create warns) and not possible
+> (Create refuses: share folders, /mnt/user, btrfs with several devices or with a
+> profile such as RAID1, ZFS - use the zvol option -, FAT and network shares). The
+> btrfs rules apply to the direct Binding; with loop mode only btrfs is required.
 
-_(Locations)_:
-: <?=swap_locations_table()?>
-
-> Mounted locations the swapfile could go to, with the media type (NVMe, SSD or HDD,
-> read from the drive), the filesystem, the free space and a verdict with the reason.
-> The verdict comes from the same check Create runs: Create refuses "not possible" and
-> creates a "discouraged" swapfile with a warning. Use fills Path with a hidden top-level
-> folder on that location (for example /mnt/cache/.swap), which the mover never touches.
-> recommended: NVMe or SSD on xfs, ext4 or single-device btrfs. possible: an HDD-only pool
-> or unassigned disk, slow and always spinning while swap is used. discouraged: an array
-> disk (/mnt/diskN), because every swap write also writes parity and the disk spins up.
-> not possible: btrfs with several devices (kernel: "swapfile must be on one device", but
-> btrfs spreads the file over the devices) or with a data profile such as RAID1 (kernel:
-> "swapfile must have single data profile"), ZFS (use the zvol option), /mnt/user, FAT and
-> network shares. The btrfs rules apply to the direct
-> Binding; with loop mode the list and Create only require btrfs. The list uses the saved
-> settings and is read when the page loads; reload it after mounting a disk.
 
 _(File name)_:
 : <input type="text" name="#name" value="<?=$h('name')?>">
@@ -226,6 +213,14 @@ _(Graph range)_:
 <div style="font-size:0.9em; opacity:0.7;">_(Sampled every)_ <span id="swaphistint"><?=$h('history_interval')?></span> _(seconds, kept in RAM - the history starts over after a reboot.)_</div>
 </div>
 
+<!-- memory and swap per running container (docker.php); only while Docker runs and swap is active -->
+<div id="swapcontainers" style="margin:12px 0;<?=$dc === null ? ' display:none;' : ''?>">
+<strong>_(Containers)_</strong> <input type="button" value="_(Refresh)_" onclick="swapContainersLoad()" style="margin-left:8px">
+<div class="TableContainer" style="margin-top:6px">
+<table id="swapctable" class="unraid"><thead><tr><td data-k="unlimited" style="width:3em" title="_(Memory limit, but unlimited swap)_">&#9888;</td><td data-k="name">_(Name)_</td><td data-k="limit" style="text-align:right">_(Memory limit)_</td><td data-k="mem" style="text-align:right">_(Memory)_</td><td data-k="swap" style="text-align:right; padding-right:8px">_(Swap)_</td></tr></thead><tbody></tbody></table>
+</div>
+</div>
+
 <div style="margin:12px 0 0;"><strong>_(Status and log)_</strong></div>
 <pre id="swapstatus" style="margin-top:6px;">...</pre>
 
@@ -298,7 +293,7 @@ function swapFillDefaults(keys) {
 // Default only fills in the values, nothing is stored until Save swappiness or Create swapfile
 function swapSettingsDefault() {
   swapFillDefaults(['size_gb', 'location', 'name', 'fs', 'zpool', 'swappiness', 'priority', 'bind_mode']);
-  $('select[name="#bind_mode"]').trigger('change'); // updates the loop mode warning
+  $('select[name="#bind_mode"]').trigger('change'); // updates the loop mode warning and the Path note
 }
 function swapSwappiness() { // the swappiness field has its own save button - the only writer for this value
   $.post(swapAjax, {action: 'swappiness', swappiness: $('input[name="#swappiness"]').val()},
@@ -329,10 +324,22 @@ function swapHistorySave() {
     }
   }).fail(function(x) { swapMsg(x.responseText || 'Error ' + x.status, false, '#swaphistmsg'); });
 }
-// Use in the locations table: the hidden top-level folder of that location goes into Path
-function swapUseLocation(path) {
-  $('input[name="#location"]').val(path);
-  swapMsg('Path set to ' + path + ' - press Create swapfile to use it', true);
+// Note next to the Path field: the verdict of the same checks Create runs (swapctl.sh check), asked
+// while typing (debounced) and when Filesystem or Binding change. Nothing is shown for a recommended path.
+var swapLocTimer = null;
+function swapLocCheck() {
+  clearTimeout(swapLocTimer);
+  swapLocTimer = setTimeout(function() {
+    var el = $('#swaplocmsg'), path = $.trim($('input[name="#location"]').val());
+    if (!path || $('select[name="#fs"]').val() === 'zfs') { el.hide(); return; }   // zvol: Path is not used
+    $.post(swapAjax, {action: 'check', path: path, bind_mode: $('select[name="#bind_mode"]').val()}, function(r) {
+      if ($.trim($('input[name="#location"]').val()) !== path) return;   // typed on meanwhile
+      var f = $.trim(r || '').split('\t'), v = f[0];
+      var look = {'possible': ['~', ''], 'discouraged': ['!', '#e67e22'], 'not possible': ['✗', '#c0392b']}[v];
+      if (!look) { el.hide(); return; }
+      el.css('color', look[1]).empty().append($('<strong>').text(look[0] + ' ' + v + ': '), document.createTextNode(f[1] || '')).show();
+    });
+  }, 400);
 }
 function swapAction(a) {
   var data = {action: a};
@@ -349,6 +356,71 @@ function swapAction(a) {
   $.post(swapAjax, data, function() { setTimeout(swapState, 1000); })
    .fail(function(x) { swapRunning = null; swapMsg('Error ' + x.status, false); });
 }
+// Containers table: 5 rows, the rest behind "show all". Sorting (click on a column) and Refresh fetch fresh
+// values. Default: memory, highest first. The warning column sorts the containers with unlimited swap first;
+// "Show containers" in the Docker notice does the same. Equal values are ordered by memory, highest first.
+var swapCt = {rows: <?=json_encode($dc ?? [])?>, key: 'mem', desc: true, open: false};
+function swapGB(b) { return b === null ? '\u2013' : (b / 1073741824).toFixed(2) + ' GB'; }
+function swapMB(b) { return b === null ? '' : (b / 1048576).toFixed(1) + ' MB'; }
+function swapContainersRender() {
+  var c = swapCt, rows = c.rows.slice(), tb = $('#swapctable tbody').empty();
+  function val(r, k) {
+    var v = r[k];
+    if (k === 'name') return v.toLowerCase();
+    if (k === 'unlimited') return v ? 1 : 0;
+    return v === null ? -1 : v;
+  }
+  rows.sort(function(a, b) {
+    var x = val(a, c.key), y = val(b, c.key);
+    if (x !== y) return (x < y ? -1 : 1) * (c.desc ? -1 : 1);
+    return val(b, 'mem') - val(a, 'mem');   // tie: highest memory first
+  });
+  if (!rows.length) tb.append($('<tr>').append($('<td colspan="5">').text('No running containers')));
+  rows.forEach(function(r, i) {
+    var tr = $('<tr>').toggle(c.open || i < 5);
+    tr.append($('<td>').html(r.unlimited ? '<span style="color:#e67e22" title="Memory limit, but unlimited swap: can fill all of the swap">&#9888;</span>' : ''));
+    tr.append($('<td>').text(r.name));
+    // no memory limit: empty cell; a value that could not be read: dash
+    tr.append($('<td style="text-align:right">').text(r.limit === null ? '' : swapGB(r.limit)).attr('title', swapMB(r.limit)));
+    tr.append($('<td style="text-align:right">').text(swapGB(r.mem)).attr('title', swapMB(r.mem)));
+    tr.append($('<td style="text-align:right; padding-right:8px">').text(swapGB(r.swap)).attr('title', swapMB(r.swap)));
+    tb.append(tr);
+  });
+  if (rows.length > 5)
+    tb.append($('<tr>').append($('<td colspan="5" style="text-align:center; cursor:pointer">')
+      .text(c.open ? '▲ Show less' : '▼ Show all (' + rows.length + ')')
+      .on('click', function() { c.open = !c.open; swapContainersRender(); })));
+  // small arrow next to the column the table is sorted by
+  $('#swapctable thead .swaparrow').remove();
+  $('#swapctable thead td[data-k="' + c.key + '"]').append($('<span class="swaparrow" style="font-size:0.8em; margin-left:4px">').text(c.desc ? '\u25BC' : '\u25B2'));
+}
+function swapContainersLoad() {
+  $.post(swapAjax, {action: 'containers'}, function(r) {
+    $('#swapcontainers').toggle(r !== null);
+    swapCt.rows = r || [];
+    swapContainersRender();
+  }, 'json');
+}
+function swapContainersShowWarn() {
+  var n = swapCt.rows.filter(function(r) { return r.unlimited; }).length;
+  swapCt.key = 'unlimited'; swapCt.desc = true; swapCt.open = swapCt.open || n > 5;
+  swapContainersRender(); swapContainersLoad();
+  document.getElementById('swapcontainers').scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+$(function() {
+  $('#swapctable thead td[data-k]').css('cursor', 'pointer').on('click', function() {
+    var k = $(this).data('k');
+    swapCt.desc = k === swapCt.key ? !swapCt.desc : k !== 'name';   // new column: highest first, names A-Z
+    swapCt.key = k;
+    swapContainersLoad();
+  });
+  swapContainersRender();
+});
+$(function() {
+  $('input[name="#location"]').on('input change', swapLocCheck);
+  $('select[name="#fs"], select[name="#bind_mode"]').on('change', swapLocCheck);
+  swapLocCheck();
+});
 $(function() {
   var sel = $('select[name="#bind_mode"]');
   function toggleWarn() { $('#loopwarn').toggle(sel.val() === 'loop'); }

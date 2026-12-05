@@ -4,6 +4,7 @@ header('Content-Type: text/plain; charset=utf-8');
 $ctl = '/usr/local/emhttp/plugins/swap-manager/scripts/swapctl.sh';
 $cfg = '/boot/config/plugins/swap-manager/swap-manager.cfg';
 require_once '/usr/local/emhttp/plugins/swap-manager/include/sparkline.php';
+require_once '/usr/local/emhttp/plugins/swap-manager/include/docker.php';
 
 // merge key="value" pairs into the cfg (update.php rewrites the whole file from POST,
 // so keys must be preserved when writing from here - only the given keys are replaced)
@@ -26,6 +27,14 @@ if ($a === 'status' || $a === 'state') {
   echo shell_exec(escapeshellarg($ctl) . ' ' . $a . ' 2>&1');
 } elseif ($a === 'ring') {
   echo swap_manager_ring(110); // live-updated on the dashboard by the tile script
+} elseif ($a === 'check') {
+  // verdict for the path typed into the Path field: "verdict<TAB>reason" (swapctl.sh validates the path)
+  $bind = ($_POST['bind_mode'] ?? '') === 'loop' ? 'loop' : 'direct';
+  echo shell_exec(escapeshellarg($ctl) . ' check ' . escapeshellarg((string)($_POST['path'] ?? '')) . ' ' . $bind . ' 2>/dev/null');
+} elseif ($a === 'containers') {
+  // containers table on the settings page: fresh values for Refresh and sorting (null: nothing to show)
+  header('Content-Type: application/json');
+  echo json_encode(swap_manager_docker_containers());
 } elseif ($a === 'history') {
   header('Content-Type: application/json');
   echo json_encode(swap_manager_history((int)($_POST['range'] ?? 0)));

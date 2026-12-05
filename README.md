@@ -23,21 +23,29 @@ Questions, bugs and feature requests: [GitHub issues](https://github.com/sognix/
 ## Usage
 
 Settings → User Utilities → Swap Manager: set size/path/filesystem, "Create swapfile", then
-"Enable" (the buttons are at the end of Swap Settings). A swap usage history graph (5 minutes / 1 hour / 24 hours,
+"Enable" (the buttons are at the end of Swap Settings). The Path field suggests a hidden folder on
+every mounted pool and disk (default `/mnt/cache/.swap`) and shows a note next to it when the typed
+path is not ideal or would be refused, see [Choosing the location](#choosing-the-location). A swap usage history graph (5 minutes / 1 hour / 24 hours,
 kept in RAM) is configured under History Settings: on/off, sampling interval (seconds,
 minimum 5, default 30) and the range the graph shows, with their own Default/Save buttons.
 With the history on, the dashboard tile shows the same graph instead of the usage ring.
 A bar below the graph shows the current usage, on both the settings page and the dashboard.
 
-Docker notice: when swap is active, the settings page (and a line on the dashboard tile) lists the
-running containers that have a memory limit but unlimited swap (in the container's cgroup:
-`memory.max` is a number and `memory.swap.max` is `max`), with the swap each one uses right now. If
-Docker reports "No swap limit support" (dockerd in the root cgroup,
+Containers: while Docker runs and swap is active, the settings page shows a table of the running
+containers below the history graph: memory limit, memory in use (as `docker stats` shows it) and swap
+in use, read from each container's cgroup. It shows 5 rows (the rest behind "Show all"), is sorted by
+memory, highest first, and every column can be sorted by a click; sorting and "Refresh" fetch fresh
+values. Containers that have a memory limit but unlimited swap (`memory.max` is a number,
+`memory.swap.max` is `max`) are marked with a warning sign: they can fill all of the swap.
+
+Docker notice: when such containers exist, a notice at the top of the settings page (and a line on
+the dashboard tile) says so; "Show containers" jumps to the table and puts them first. If Docker
+reports "No swap limit support" (dockerd in the root cgroup,
 [moby/moby#51480](https://github.com/moby/moby/issues/51480)) the notice says Docker cannot apply swap
-limits here; otherwise the container was created before swap limits worked, or with `--memory-swap -1`,
-and has to be recreated (Apply in its template). It is worked out when the page loads (the result is
-kept for 30 seconds), never by the sampler, and needs cgroup v2 (nothing is shown on cgroup v1).
-With Docker stopped, without swap, or with no affected container, nothing is shown.
+limits here; otherwise the containers were created before swap limits worked, or with
+`--memory-swap -1`, and have to be recreated (Apply in the template). Everything is worked out when a
+page loads (the notice is kept for 30 seconds), never in the background, and needs cgroup v2 (nothing
+is shown on cgroup v1).
 
 Changing the size: Disable → change size → Create. There is no resize; creating a new
 swapfile replaces the old one (only possible while swap is disabled).
@@ -61,22 +69,33 @@ highest priority first.
 | USB boot stick (`/boot`) | ❌ | FAT/exFAT do not support swapfiles; flash wear |
 | Network shares (NFS/SMB, `/mnt/remotes`) | ❌ | No fixed block mapping; the kernel refuses swapfiles there |
 
-Choosing the location: the Locations list under Path on the settings page shows every mounted
-pool, array disk and unassigned disk with its media type (NVMe, SSD or HDD, read from the drive),
-filesystem, free space and a verdict with the reason. "Use" fills Path with a hidden top-level
-folder on that location (for example `/mnt/cache/.swap`), which the mover never touches. The
-verdict comes from the location check that Create runs (`location_check` in `utils.sh`), so the
-list and Create always agree:
+Share folders: every visible top-level directory of a pool or an array disk (`/mnt/cache/system`,
+`/mnt/disk1/media`) is a user share, and the mover may move its files as soon as the share has
+secondary storage, also after a later change of the share settings. Create therefore refuses a
+share folder and anything under `/mnt/user`, and suggests a hidden top-level folder such as
+`/mnt/cache/.swap` instead (default), which is no share and never touched by the mover. A swapfile
+that an older version created in a share folder keeps working (Enable and autostart still refuse
+it when the share has secondary storage); the status on the settings page shows a note to create
+it again in a hidden folder.
+
+### Choosing the location
+
+The Path field on the settings page suggests the hidden top-level folder
+(for example `/mnt/cache/.swap`) of every mounted pool, array disk and unassigned disk, with its
+media type (NVMe, SSD or HDD, read from the drive), filesystem and free space. Next to the field a
+note appears when the typed path is not ideal or would be refused (nothing for a recommended one).
+It comes from the checks Create runs (`location_check` and `location_unsafe` in `utils.sh`), so the
+page and Create always agree:
 
 | Verdict | When | Create | Example |
 |---|---|---|---|
 | recommended | NVMe or SSD on xfs, ext4 or single-device btrfs | creates it | `/mnt/cache/.swap` on an NVMe pool |
 | possible | HDD-only pool or unassigned disk (or a media type that could not be detected) | creates it | `/mnt/disks/backup_hdd/.swap` |
 | discouraged | array disk (parity writes, spin-up) | creates it with a warning | `/mnt/disk1/.swap` |
-| not possible | btrfs with several devices ("swapfile must be on one device", btrfs spreads the file over the devices) or with a data profile other than single (RAID1, RAID10, DUP, ...: "swapfile must have single data profile"), both in `btrfs_swap_activate()`; ZFS (as a file), `/mnt/user`, FAT/exFAT/NTFS, network shares | refuses it | `/mnt/user/system/swap` |
+| not possible | share folders and `/mnt/user` (see above); btrfs with several devices ("swapfile must be on one device", btrfs spreads the file over the devices) or with a data profile other than single (RAID1, RAID10, DUP, ...: "swapfile must have single data profile"), both in `btrfs_swap_activate()`; ZFS (as a file), FAT/exFAT/NTFS, network shares | refuses it | `/mnt/user/system/swap` |
 
 The two btrfs rules are the kernel's (`btrfs_swap_activate()` in `fs/btrfs/inode.c`) and apply to the direct
-binding. In loop mode the kernel gets a loop device, not a swapfile, so the list and Create only require btrfs there.
+binding. In loop mode the kernel gets a loop device, not a swapfile, so the page and Create only require btrfs there.
 
 **Warning about a ZFS zvol:** per the OpenZFS FAQ, even a zvol as a swap device is
 **not deadlock-safe** on Linux (openzfs/zfs#7734). The plugin creates it as the FAQ
@@ -133,13 +152,13 @@ files/scripts/sampler.sh          background sampler for the usage history (24h 
 files/scripts/lib/utils.sh        shared helpers (config validation, notifications, state checks)
 files/scripts/lib/swapon.sh       create/enable/autostart logic
 files/scripts/lib/swapoff.sh      disable/manual-off/autostop logic
-files/scripts/lib/locations.sh    Locations list on the settings page (media type, layout, free space; verdict from location_check)
+files/scripts/lib/locations.sh    Path field on the settings page: suggestions and the note next to it (media type, layout, free space)
 files/event/disks_mounted         emhttpd hook: enable swap after the array mounted the pools
 files/event/started               emhttpd hook: second autostart attempt (swapfiles on Unassigned Devices)
 files/event/stopping_svcs         emhttpd hook: disable swap before UD and the array unmount their disks
 files/event/unmounting_disks      emhttpd hook: safety net, disable swap before the array unmounts
-files/include/exec.php            AJAX endpoint (POST only)
-files/include/docker.php          Docker swap notice (settings page and dashboard tile)
+files/include/exec.php            AJAX endpoint (POST only): actions, settings, history, containers, path check
+files/include/docker.php          containers table and Docker swap notice (settings page and dashboard tile)
 files/include/sparkline.php       dashboard swap ring + history data for the graph
 files/include/history.js          history graph (settings page + dashboard tile)
 ```
@@ -157,10 +176,12 @@ without network. History and flags live in RAM (`/var/lib/swap-manager/`).
 
 ## Releasing (maintainer notes)
 
-1. Change the files, bump `version` in `swap-manager.plg` and add a `CHANGES` entry.
+1. Change the files, bump `version` in `swap-manager.plg` and add a `CHANGES` entry at the top,
+   right below `<CHANGES>`: Community Applications and the plugin manager show it in file order.
 2. Run `tools/update-sha256.sh` - it writes the SHA256 of every downloaded file into the plg.
-3. Commit, push, and push a git tag named exactly like the version (e.g. `2026.10.28`):
-   the plg downloads its files from that tag, so an update never mixes files of two versions.
+3. Commit, push, and right away push a git tag named exactly like the version (e.g. `2026.10.28`):
+   the plg downloads its files from that tag, so an update never mixes files of two versions. Unraid
+   offers the update as soon as the new version is on main, so the tag must follow immediately.
 
 The Community Applications template is not in this repository: it lives in
 [sognix/unraid-templates](https://github.com/sognix/unraid-templates) (`plugins/swap-manager.xml`).

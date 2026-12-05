@@ -1,10 +1,11 @@
-# locations.sh — candidate swapfile locations for the settings page list (sourced, not executed)
-# Prints one line per mounted location, tab separated:
+# locations.sh — the Path field on the settings page (sourced, not executed)
+# locations: the suggestions of the Path field, one line per mounted location, tab separated:
 #   path  kind  media  fs  layout  free_gb  verdict  reason
 # kind: pool | ud | array | user | boot | remote. verdict: recommended | possible | discouraged | not possible.
-# The verdict comes from location_check() in utils.sh, the same check Create runs in load(), so the
-# list and Create cannot disagree. This file only adds what the list shows: the media type, which
-# splits "ok" into recommended (NVMe/SSD) and possible (HDD), the layout and the free space.
+# check_location: the verdict for the path typed into the field, shown next to it.
+# Both use the checks Create runs (location_check and location_unsafe in utils.sh), so the page and Create
+# cannot disagree. This file only adds the media type, which splits "ok" into recommended (NVMe/SSD) and
+# possible (HDD), the layout and the free space.
 
 # disks.ini: the device behind array disk N ("device" in the ["diskN"] section, e.g. sdb)
 loc_md_disk() { # $1=N
@@ -90,6 +91,36 @@ loc_zfs_layout() { # $1=pool
     }'
 }
 
+# "ok" from location_check, split by the media type: sets VERDICT and REASON
+loc_rate() { # $1=media $2=fs
+  case $1 in
+    NVMe|SSD|NVMe+SSD) VERDICT=recommended REASON="$1 on $2: fast, no parity writes, no spin-up" ;;
+    HDD) VERDICT=possible REASON="HDD: works, but slow, and the disk stays spun up while swap is in use. Prefer an SSD or NVMe" ;;
+    *) VERDICT=possible REASON="$2, but the media type could not be detected ($1): check the drive type before relying on it" ;;
+  esac
+}
+
+# Verdict for one path, the one typed into the Path field: the same rules as Create, i.e. what
+# location_new_check() and load() would refuse, then the media type. Prints "verdict<TAB>reason".
+check_location() { # $1=path $2=bind_mode (direct|loop), the Binding selected on the page
+  local p why src media
+  p=$(printf '%s' "$1" | sed -e 's/[[:space:]]*$//' -e 's|/*$||')   # as load() tolerates them
+  if ! valid_location "$p"; then
+    printf 'not possible\t%s\n' "path: absolute path of A-Z a-z 0-9 _ . - segments only, no '..'"; return 0
+  fi
+  if why=$(LOCATION=$p location_unsafe); then
+    printf 'not possible\t%s\n' "$why. Use a hidden folder that is no share, e.g. /mnt/$(location_pool "$p")/.swap"; return 0
+  fi
+  location_check "$p" "$2"
+  if [ "$VERDICT" = ok ]; then
+    src=$(fs_of "$p" SOURCE)
+    # shellcheck disable=SC2046
+    media=$(loc_media $(loc_members "$src" "$FS" "$(fs_of "$p" UUID)")); [ -n "$media" ] || media=unknown
+    loc_rate "$media" "$FS"
+  fi
+  printf '%s\t%s\n' "$VERDICT" "$REASON"
+}
+
 locations() {
   local re='^TARGET="([^"]*)" SOURCE="([^"]*)" FSTYPE="([^"]*)" UUID="([^"]*)" AVAIL="([^"]*)"'
   local line t src fs uuid avail kind members media layout row
@@ -120,13 +151,7 @@ locations() {
     esac
     location_check "$t" "$bind"
     [ -n "$BTRFS_DEVICES" ] && layout="${BTRFS_PROFILES:-?}, $BTRFS_DEVICES device" && [ "$BTRFS_DEVICES" -ne 1 ] && layout+=s
-    if [ "$VERDICT" = ok ]; then
-      case $media in
-        NVMe|SSD|NVMe+SSD) VERDICT=recommended REASON="$media on $fs: fast, no parity writes, no spin-up (e.g. $t/.swap)" ;;
-        HDD) VERDICT=possible REASON="HDD only: works, but slow and the disk stays spun up while swap is in use (e.g. $t/.swap). Prefer an SSD or NVMe" ;;
-        *) VERDICT=possible REASON="$fs, but the media type could not be detected ($media): check the drive type before relying on it (e.g. $t/.swap)" ;;
-      esac
-    fi
+    [ "$VERDICT" = ok ] && loc_rate "$media" "$fs"
     row=$(printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s' "$t" "$kind" "$media" "$fs" "${layout:--}" "$(awk -v a="${avail:-0}" 'BEGIN { printf "%.2f", a / 1073741824 }')" "$VERDICT" "$REASON")
     case $kind in pool) pool+=("$row") ;; ud) ud+=("$row") ;; array) array+=("$row") ;; *) other+=("$row") ;; esac
   done < <(findmnt -Pbn -o TARGET,SOURCE,FSTYPE,UUID,AVAIL)   # key="value" form: empty fields stay in place

@@ -32,6 +32,7 @@ status() {
   load
   if is_created; then
     echo "Path: $SWAPPATH (${SIZE_GB} GB, fs=$FS, bind=$BIND_MODE)"
+    [ "$FS" = zfs ] || location_note
   else
     echo "File: not created"
   fi
@@ -84,12 +85,13 @@ case "$1" in
   autostart) rotate_log; ( autostart "$2" ) || notify alert "Swap Manager: autostart failed" "swap could not be enabled - check the Swap Manager status page" ;;
   autostop)  rotate_log; ( autostop ) || notify alert "Swap Manager: array-stop hook failed" "swap could not be disabled - the array stop may hang" ;;
   status)   status ;;
-  locations) locations ;;   # TSV, one line per mounted location (settings page list)
+  locations) locations ;;   # TSV, one line per mounted location (suggestions of the Path field)
+  check)    check_location "$2" "$3" ;;   # verdict<TAB>reason for one path (shown next to the Path field)
   # $DATA/pending is set by exec.php before the detached start; it bridges the gap until lock().
   # exec.php rotates the log before it starts these (it holds the log open for the redirect).
   # docker-notice.json: the cached Docker notice (include/docker.php) depends on swap being active, drop it when done
   create|on|delete) echo "== $(date '+%F %T') $1"; trap 'rm -f "$DATA/pending" "$DATA/create.pid" "$DATA/docker-notice.json"' EXIT; load; lock; "$1" ;;
   # off needs no load(): it uses $DATA/active, so it works with a broken cfg or a stopped array
   off)      echo "== $(date '+%F %T') off"; trap 'rm -f "$DATA/pending" "$DATA/docker-notice.json"' EXIT; lock; off ;;
-  *) echo "usage: swapctl.sh status|state|recorded|create|on|off|delete|autostart|autostop|history|locations|selftest"; exit 1 ;;
+  *) echo "usage: swapctl.sh status|state|recorded|create|on|off|delete|autostart|autostop|history|locations|check|selftest"; exit 1 ;;
 esac

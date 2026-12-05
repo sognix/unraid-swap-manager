@@ -2,7 +2,7 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "swap-manager">
 <!ENTITY author    "sognix">
-<!ENTITY version   "2026.10.31">
+<!ENTITY version   "2026.12.05">
 <!ENTITY launch    "Settings/Utilities/SwapManager">
 <!ENTITY github    "https://github.com/sognix/unraid-swap-manager">
 <!ENTITY support   "https://github.com/sognix/unraid-swap-manager/issues">
@@ -18,18 +18,29 @@
         pluginURL="&pluginURL;" support="&support;" min="6.12.0" icon="icon-nvme">
 
 <CHANGES>
-###2026.10.28
-- Initial public release
-- Create, enable, disable and delete a swapfile (xfs, ext4, btrfs) or a ZFS zvol
-- Autostart after the array start, automatic swapoff before the array stop (also for swapfiles on Unassigned Devices)
-- Refuses locations the mover would move, keeps 10 GB free on the pool
-- Optional swap usage history (configurable sampling interval) on the settings page and the dashboard
+###2026.12.05
+- Settings: The Path field now suggests hidden top-level folders on mounted pools, array disks, and unassigned disks, displaying media type, filesystem, layout, and free space.
+- Settings: A note appears next to the Path field while typing to indicate if the location is recommended, possible, discouraged, or not possible, using the same checks as the Create action.
+- Settings: Create now refuses new swapfiles in share folders or /mnt/user, requiring a hidden top-level directory to prevent the mover from moving the active swapfile.
+- Settings: Create refuses btrfs pools with several devices or a data profile other than single (e.g. RAID1): the kernel only accepts a swapfile that lies on one device with the single profile
+- Settings: Added a Swapfile priority field (0-32767) with its own save button, which controls the order in which the kernel uses multiple active swap sources.
+- Settings: Added a Containers table showing memory limits, current memory usage, and swap usage for running Docker containers, with options to sort columns and refresh data.
+- Settings: Added a warning notice for Docker containers that have a memory limit but unlimited swap, explaining why they might consume all available swap and how to fix it.
+- Dashboard: The tile now displays a warning link if Docker containers with memory limits can use all of the swap, linking to the settings page for details.
+- Fix: The default swapfile location changed from /mnt/cache/system/swap to /mnt/cache/.swap to ensure it is in a hidden folder not touched by the mover.
+- Fix: Swapfiles created in share folders by older versions will continue to work, but the status page now shows a note recommending migration to a hidden folder.
 ###2026.10.31
 - Settings: swap buttons moved to the end of Swap Settings, Default and Save swappiness in one row, Create, Enable, Disable and Delete in another
 - Settings: Default in Swap Settings now fills all fields of that section with their default values
 - Settings and dashboard: bar with the current swap usage below the history graph
 - Fix: Create while swap is active no longer changes the stored swap settings; before, Disable could get greyed out and a second swap could be enabled, which could hang the array stop
 - Fix: Enable is refused while a different swap of this plugin is active
+###2026.10.28
+- Initial public release
+- Create, enable, disable and delete a swapfile (xfs, ext4, btrfs) or a ZFS zvol
+- Autostart after the array start, automatic swapoff before the array stop (also for swapfiles on Unassigned Devices)
+- Refuses locations the mover would move, keeps 10 GB free on the pool
+- Optional swap usage history (configurable sampling interval) on the settings page and the dashboard
 </CHANGES>
 
 <!-- 1. Clear the RAM side, delete old cache versions on /boot (runs on install, update AND every boot) -->
@@ -43,19 +54,19 @@ exit 0
 </FILE>
 
 <!-- 2. Download to the USB stick (only if the file is not there yet) -->
-<FILE Name="&cache;/swapctl.sh"><URL>&raw;/scripts/swapctl.sh</URL><SHA256>c25e1eef57d73ea051611d058827bbb63d90117bee6003c3b4ac49cc7a8ce919</SHA256></FILE>
+<FILE Name="&cache;/swapctl.sh"><URL>&raw;/scripts/swapctl.sh</URL><SHA256>2d82b7390c511b80162a75c5eb1e2c9b75a6451d718f96ef160e96a77b7b9ae2</SHA256></FILE>
 <FILE Name="&cache;/sampler.sh"><URL>&raw;/scripts/sampler.sh</URL><SHA256>e21cb9fa6bce34593fec780c3674e760c4741515a59fa80eb6ebdab1a06340a5</SHA256></FILE>
-<FILE Name="&cache;/utils.sh"><URL>&raw;/scripts/lib/utils.sh</URL><SHA256>d3bbe33498127f25635f89c140f6805284a9e793c485b856bc7ae7e019056754</SHA256></FILE>
-<FILE Name="&cache;/swapon.sh"><URL>&raw;/scripts/lib/swapon.sh</URL><SHA256>730449cf514a6bb2a2394e06caa111275ef6b83cc7dad5f659e7d09783d33a91</SHA256></FILE>
-<FILE Name="&cache;/locations.sh"><URL>&raw;/scripts/lib/locations.sh</URL><SHA256>828fbd4ae63b93c782a812a1ee7d429579d13e3e70ff6b83434ea7afeaf3cd55</SHA256></FILE>
+<FILE Name="&cache;/utils.sh"><URL>&raw;/scripts/lib/utils.sh</URL><SHA256>9160f940e46ee7f1a5090b6df04612a2363e3e0807125b8c920cfafc7860bb11</SHA256></FILE>
+<FILE Name="&cache;/swapon.sh"><URL>&raw;/scripts/lib/swapon.sh</URL><SHA256>8c691d91d7101124459e524985a784578f478edd45c2dc7a53d004ac7f227e66</SHA256></FILE>
+<FILE Name="&cache;/locations.sh"><URL>&raw;/scripts/lib/locations.sh</URL><SHA256>8d34388a2f75f5c40ba7af42341e9ef7b3b30a808081ccbd7dce8a5038f5ce60</SHA256></FILE>
 <FILE Name="&cache;/swapoff.sh"><URL>&raw;/scripts/lib/swapoff.sh</URL><SHA256>4256e0b615d56ab1fa70b8df91a96d9f26aba4d6c91efe2798d2685f0f0f273a</SHA256></FILE>
-<FILE Name="&cache;/exec.php"><URL>&raw;/include/exec.php</URL><SHA256>319f8df622789e6cb5ebf12dba8e7949f936d2294798d5b2fc44508e7a92bdd7</SHA256></FILE>
-<FILE Name="&cache;/sparkline.php"><URL>&raw;/include/sparkline.php</URL><SHA256>0a5dea04c8d9a0d2e29fdb47d8e96a2c7cb3110afd4708c716cda4a10c14c6ec</SHA256></FILE>
-<FILE Name="&cache;/docker.php"><URL>&raw;/include/docker.php</URL><SHA256>0780f33a800380f18f3a6cf3e8a9c20499a9142b33f096fe881eafd6a285b293</SHA256></FILE>
+<FILE Name="&cache;/exec.php"><URL>&raw;/include/exec.php</URL><SHA256>63568e1a879dfdc65869485aee20286c59df773283987ea05336a56616074992</SHA256></FILE>
+<FILE Name="&cache;/sparkline.php"><URL>&raw;/include/sparkline.php</URL><SHA256>7c8773230bec7c51f78eda5e8ec03bef94d4c23aa489a01a24b22db21156c20e</SHA256></FILE>
+<FILE Name="&cache;/docker.php"><URL>&raw;/include/docker.php</URL><SHA256>dd505c0ef05df04bf69904458e76f3c30897618c5e5e498a77aa5ed15ae81018</SHA256></FILE>
 <FILE Name="&cache;/history.js"><URL>&raw;/include/history.js</URL><SHA256>744ee735d61fdacad09dd03843606c0ceb0bab93f88ef143e75da6f6e458c0fc</SHA256></FILE>
-<FILE Name="&cache;/default.cfg"><URL>&raw;/default.cfg</URL><SHA256>2261242dfdec25b4528a8364e201a3277249b462e9a0cf82f5749dd26dcc4ac9</SHA256></FILE>
-<FILE Name="&cache;/SwapManager.page"><URL>&raw;/SwapManager.page</URL><SHA256>fa1b23b0fabd6bbf0156287a0315bed000963e81ba95276f92ec8b51a61955fe</SHA256></FILE>
-<FILE Name="&cache;/SwapManagerDash.page"><URL>&raw;/SwapManagerDash.page</URL><SHA256>23d55d4f49699cc87f8646600dc0f3bc25d088d8425d5ddd238cbd61bba78033</SHA256></FILE>
+<FILE Name="&cache;/default.cfg"><URL>&raw;/default.cfg</URL><SHA256>deeee28abc1261d946b7fa7777608dcb657507ef72e5aaa08cdc22e288c65874</SHA256></FILE>
+<FILE Name="&cache;/SwapManager.page"><URL>&raw;/SwapManager.page</URL><SHA256>27ad4e3fdd26b609ee473c0bc2abd75688cb316728f55177eeb55f1c9e4f4628</SHA256></FILE>
+<FILE Name="&cache;/SwapManagerDash.page"><URL>&raw;/SwapManagerDash.page</URL><SHA256>759a9a499d9e100f00756deddb5c2b79d679dd2e0c86afdfa39d6dd0ab66881c</SHA256></FILE>
 <FILE Name="&cache;/disks_mounted"><URL>&raw;/event/disks_mounted</URL><SHA256>05f6864f29b380b1247a8c6c7a09a47e1157503de978a194969d16244f75164a</SHA256></FILE>
 <FILE Name="&cache;/unmounting_disks"><URL>&raw;/event/unmounting_disks</URL><SHA256>06d89070db80a7522a5ca9b389aa1c710012f0e84652bd8adec37d6631f3129d</SHA256></FILE>
 <FILE Name="&cache;/started"><URL>&raw;/event/started</URL><SHA256>aabb6559c627a15e80719fab5eed9a5523b838843bd81d08b9b1205d87ecd791</SHA256></FILE>
