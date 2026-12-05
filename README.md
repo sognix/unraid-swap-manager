@@ -42,11 +42,9 @@ With Docker stopped, without swap, or with no affected container, nothing is sho
 Changing the size: Disable → change size → Create. There is no resize; creating a new
 swapfile replaces the old one (only possible while swap is disabled).
 
-Swap priority: the swapfile is enabled with `swapon -p <priority>` (default 10, set under Swap
-Settings). The ZRAM plugin puts its zram swap at priority 100 and its own disk swap at 10
-(`src/zram_init.sh` lines 251 and 303 in
-[johnpwhite/unraid-plg-zram](https://github.com/johnpwhite/unraid-plg-zram/blob/d6a886c/src/zram_init.sh#L251)),
-so with both installed the kernel fills zram first and uses the disk only for the overflow.
+Swapfile priority: the swapfile is enabled with `swapon -p <priority>` (default 10, set under Swap
+Settings). It only matters when more than one swap is active: the kernel fills the one with the
+highest priority first.
 
 ## Filesystem compatibility
 
@@ -54,7 +52,7 @@ so with both installed the kernel fills zram first and uses the disk only for th
 |---|---|---|
 | btrfs pool, **single device** | ✅ | nocow (`chattr +C` **before** writing; this rules out compression and checksums), fully allocated, do not snapshot the subvolume |
 | btrfs pool, **multi-device with RAID1/0/10 data profile** | ❌ directly | `swapfile must have single data profile`. Only usable via loop mode (workaround, not recommended) |
-| btrfs pool, multi-device with `single` data profile | ⚠️ | Only if all extents happen to be on one device (`swapfile must be on one device`). Cannot be influenced, not recommended |
+| btrfs pool, multi-device with `single` data profile | ❌ directly | `swapfile must be on one device`, but btrfs spreads the file over the devices. Only usable via loop mode (workaround, not recommended) |
 | XFS pool (single device) | ✅ | The simplest case, no nocow ritual needed |
 | ZFS pool | ❌ as a file | Swapfiles on ZFS are not supported. Alternative: a zvol as a block device, but see the warning below |
 | `/mnt/user/...` (FUSE/shfs overlay) | ❌ never | Not a block-based filesystem. The classic Unraid beginner trap; the kernel refuses it and the plugin's fs check blocks the creation |
@@ -74,8 +72,8 @@ list and Create always agree:
 |---|---|---|---|
 | recommended | NVMe or SSD on xfs, ext4 or single-device btrfs | creates it | `/mnt/cache/.swap` on an NVMe pool |
 | possible | HDD-only pool or unassigned disk (or a media type that could not be detected) | creates it | `/mnt/disks/backup_hdd/.swap` |
-| discouraged | array disk (parity writes, spin-up); btrfs with several devices and the `single` data profile (the kernel accepts it only if the whole swapfile lands on one device) | creates it with a warning | `/mnt/disk1/.swap` |
-| not possible | btrfs with any other data profile (RAID1, RAID10, DUP, ...: "swapfile must have single data profile" in `btrfs_swap_activate()`), ZFS (as a file), `/mnt/user`, FAT/exFAT/NTFS, network shares | refuses it | `/mnt/user/system/swap` |
+| discouraged | array disk (parity writes, spin-up) | creates it with a warning | `/mnt/disk1/.swap` |
+| not possible | btrfs with several devices ("swapfile must be on one device", btrfs spreads the file over the devices) or with a data profile other than single (RAID1, RAID10, DUP, ...: "swapfile must have single data profile"), both in `btrfs_swap_activate()`; ZFS (as a file), `/mnt/user`, FAT/exFAT/NTFS, network shares | refuses it | `/mnt/user/system/swap` |
 
 The two btrfs rules are the kernel's (`btrfs_swap_activate()` in `fs/btrfs/inode.c`) and apply to the direct
 binding. In loop mode the kernel gets a loop device, not a swapfile, so the list and Create only require btrfs there.

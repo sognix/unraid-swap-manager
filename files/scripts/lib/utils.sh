@@ -89,8 +89,10 @@ location_check() { # $1=path $2=bind_mode (direct|loop)
       VERDICT="not possible" REASON="location is on btrfs with the data profile '$BTRFS_PROFILES' - the kernel refuses a swapfile there (\"swapfile must have single data profile\"), e.g. a RAID1 pool. Use a single-device pool or an unassigned disk (or loop mode, not recommended)"
       return 1
     elif [ "$2" != loop ] && ((BTRFS_DEVICES > 1)); then
-      VERDICT=discouraged REASON="btrfs with $BTRFS_DEVICES devices - the kernel accepts the swapfile only if all of it happens to be on one device (\"swapfile must be on one device\"), which cannot be chosen, so Enable may fail. A single-device pool is safer"
-      return 0
+      # btrfs spreads new data over all devices (1 GiB chunks), so a swapfile of a few GB practically never
+      # ends up on one device: refuse it here instead of writing the file and failing at Enable
+      VERDICT="not possible" REASON="location is on btrfs with $BTRFS_DEVICES devices - the kernel accepts a swapfile only if all of it is on one device (\"swapfile must be on one device\"), but btrfs spreads the file over the devices. Use a single-device pool or an unassigned disk (or loop mode, not recommended)"
+      return 1
     fi
   fi
   if [[ $1 =~ ^(/mnt/disk[0-9]+)(/|$) ]]; then
