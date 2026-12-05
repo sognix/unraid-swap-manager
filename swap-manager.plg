@@ -50,7 +50,7 @@ exit 0
 <FILE Name="&cache;/swapoff.sh"><URL>&raw;/scripts/lib/swapoff.sh</URL><SHA256>4256e0b615d56ab1fa70b8df91a96d9f26aba4d6c91efe2798d2685f0f0f273a</SHA256></FILE>
 <FILE Name="&cache;/exec.php"><URL>&raw;/include/exec.php</URL><SHA256>319f8df622789e6cb5ebf12dba8e7949f936d2294798d5b2fc44508e7a92bdd7</SHA256></FILE>
 <FILE Name="&cache;/sparkline.php"><URL>&raw;/include/sparkline.php</URL><SHA256>0a5dea04c8d9a0d2e29fdb47d8e96a2c7cb3110afd4708c716cda4a10c14c6ec</SHA256></FILE>
-<FILE Name="&cache;/docker.php"><URL>&raw;/include/docker.php</URL><SHA256>543e984666825ae8bca9c51866ebf5a2e25a914e95e3231d7b2ca9848b6f7a20</SHA256></FILE>
+<FILE Name="&cache;/docker.php"><URL>&raw;/include/docker.php</URL><SHA256>0780f33a800380f18f3a6cf3e8a9c20499a9142b33f096fe881eafd6a285b293</SHA256></FILE>
 <FILE Name="&cache;/history.js"><URL>&raw;/include/history.js</URL><SHA256>744ee735d61fdacad09dd03843606c0ceb0bab93f88ef143e75da6f6e458c0fc</SHA256></FILE>
 <FILE Name="&cache;/default.cfg"><URL>&raw;/default.cfg</URL><SHA256>2261242dfdec25b4528a8364e201a3277249b462e9a0cf82f5749dd26dcc4ac9</SHA256></FILE>
 <FILE Name="&cache;/SwapManager.page"><URL>&raw;/SwapManager.page</URL><SHA256>fa1b23b0fabd6bbf0156287a0315bed000963e81ba95276f92ec8b51a61955fe</SHA256></FILE>

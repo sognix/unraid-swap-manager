@@ -8,13 +8,7 @@
 // memory limit gets unlimited swap (MemorySwap -1), whatever --memory-swap says:
 // https://github.com/moby/moby/issues/51480
 
-require_once __DIR__.'/sparkline.php';   // swap_manager_usage()
-
-function swap_manager_human(int $bytes): string {
-  if ($bytes >= 1073741824) return round($bytes / 1073741824, 1).' GB';
-  if ($bytes >= 1048576)    return round($bytes / 1048576).' MB';
-  return round($bytes / 1024).' kB';
-}
+require_once __DIR__.'/sparkline.php';   // swap_manager_usage(), swap_manager_human()
 
 // null: nothing to show (Docker stopped, no swap, or no affected container).
 // Otherwise ['warning' => bool, 'containers' => [['name', 'limit' (bytes), 'swap' (bytes or null)], ...]]
