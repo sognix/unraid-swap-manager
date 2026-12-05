@@ -7,15 +7,17 @@ function swap_manager_usage(): array {
   return [max($total - $free, 0), $total];
 }
 
+// Byte count as text: GB with one decimal, MB, kB (used by the ring and the Docker notice)
+function swap_manager_human(int $bytes): string {
+  if ($bytes >= 1073741824) return round($bytes / 1073741824, 1).' GB';
+  if ($bytes >= 1048576)    return round($bytes / 1048576).' MB';
+  return round($bytes / 1024).' kB';
+}
+
 // Current swap usage as a ring (like the dashboard system tiles). Inline SVG with
 // theme CSS variables, so it adapts to light and dark themes automatically.
 function swap_manager_ring(int $size = 120): string {
   [$used, $total] = swap_manager_usage();
-  $human = function(int $kb): string {
-    if ($kb >= 1048576) return round($kb / 1048576, 1).' GB';
-    if ($kb >= 1024)    return round($kb / 1024).' MB';
-    return $kb.' kB';
-  };
   $base = '<svg viewBox="0 0 120 120" width="'.$size.'" height="'.$size.'">'
         . '<circle cx="60" cy="60" r="50" fill="none" stroke="var(--usage-bar-background-color)" stroke-width="10"/>';
   if ($total <= 0)
@@ -23,7 +25,7 @@ function swap_manager_ring(int $size = 120): string {
   $pct = (int)round($used / $total * 100);
   $c = 2 * M_PI * 50;
   $arc = $c * $used / $total;
-  $label = htmlspecialchars($human($used).' / '.$human($total), ENT_QUOTES);
+  $label = htmlspecialchars(swap_manager_human($used * 1024).' / '.swap_manager_human($total * 1024), ENT_QUOTES);
   return $base
     . '<circle cx="60" cy="60" r="50" fill="none" stroke="#e6821e" stroke-width="10" stroke-linecap="round"'
     . ' stroke-dasharray="'.round($arc, 1).' '.round($c, 1).'" transform="rotate(-90 60 60)"/>'
