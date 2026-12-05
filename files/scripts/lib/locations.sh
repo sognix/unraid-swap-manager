@@ -122,12 +122,12 @@ locations() {
     [ -n "$BTRFS_DEVICES" ] && layout="${BTRFS_PROFILES:-?}, $BTRFS_DEVICES device" && [ "$BTRFS_DEVICES" -ne 1 ] && layout+=s
     if [ "$VERDICT" = ok ]; then
       case $media in
-        NVMe|SSD|NVMe+SSD) VERDICT=recommended REASON="$media on $fs: fast, no parity writes, no spin-up (ex. $t/.swap)" ;;
-        HDD) VERDICT=possible REASON="HDD only: works, but slow and the disk stays spun up while swap is in use (ex. $t/.swap). Prefer an SSD or NVMe" ;;
-        *) VERDICT=possible REASON="$fs, but the media type could not be detected ($media): check the drive type before relying on it (ex. $t/.swap)" ;;
+        NVMe|SSD|NVMe+SSD) VERDICT=recommended REASON="$media on $fs: fast, no parity writes, no spin-up (e.g. $t/.swap)" ;;
+        HDD) VERDICT=possible REASON="HDD only: works, but slow and the disk stays spun up while swap is in use (e.g. $t/.swap). Prefer an SSD or NVMe" ;;
+        *) VERDICT=possible REASON="$fs, but the media type could not be detected ($media): check the drive type before relying on it (e.g. $t/.swap)" ;;
       esac
     fi
-    row=$(printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s' "$t" "$kind" "$media" "$fs" "${layout:--}" "$(( ${avail:-0} / 1073741824 ))" "$VERDICT" "$REASON")
+    row=$(printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s' "$t" "$kind" "$media" "$fs" "${layout:--}" "$(awk -v a="${avail:-0}" 'BEGIN { printf "%.2f", a / 1073741824 }')" "$VERDICT" "$REASON")
     case $kind in pool) pool+=("$row") ;; ud) ud+=("$row") ;; array) array+=("$row") ;; *) other+=("$row") ;; esac
   done < <(findmnt -Pbn -o TARGET,SOURCE,FSTYPE,UUID,AVAIL)   # key="value" form: empty fields stay in place
   # pools first, then unassigned devices, array disks, and last the locations that cannot work

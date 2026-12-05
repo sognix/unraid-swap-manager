@@ -86,7 +86,7 @@ location_check() { # $1=path $2=bind_mode (direct|loop)
     BTRFS_PROFILES=$(find "$d/allocation/data" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | paste -sd' ')
     BTRFS_DEVICES=$(find "$d/devices" -mindepth 1 -maxdepth 1 | wc -l)
     if [ "$2" != loop ] && [ -n "$BTRFS_PROFILES" ] && [ "$BTRFS_PROFILES" != single ]; then
-      VERDICT="not possible" REASON="location is on btrfs with the data profile '$BTRFS_PROFILES' - the kernel refuses a swapfile there (\"swapfile must have single data profile\"), ex. a RAID1 pool. Use a single-device pool or an unassigned disk (or loop mode, not recommended)"
+      VERDICT="not possible" REASON="location is on btrfs with the data profile '$BTRFS_PROFILES' - the kernel refuses a swapfile there (\"swapfile must have single data profile\"), e.g. a RAID1 pool. Use a single-device pool or an unassigned disk (or loop mode, not recommended)"
       return 1
     elif [ "$2" != loop ] && ((BTRFS_DEVICES > 1)); then
       VERDICT=discouraged REASON="btrfs with $BTRFS_DEVICES devices - the kernel accepts the swapfile only if all of it happens to be on one device (\"swapfile must be on one device\"), which cannot be chosen, so Enable may fail. A single-device pool is safer"
@@ -94,7 +94,7 @@ location_check() { # $1=path $2=bind_mode (direct|loop)
     fi
   fi
   if [[ $1 =~ ^(/mnt/disk[0-9]+)(/|$) ]]; then
-    VERDICT=discouraged REASON="${BASH_REMATCH[1]} is an array disk - every swap write also writes parity and the disk has to spin up. A pool or an unassigned SSD is better, ex. /mnt/cache/.swap"
+    VERDICT=discouraged REASON="${BASH_REMATCH[1]} is an array disk - every swap write also writes parity and the disk has to spin up. A pool or an unassigned SSD is better, e.g. /mnt/cache/.swap"
   fi
   return 0
 }
