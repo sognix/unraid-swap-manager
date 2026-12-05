@@ -2,6 +2,7 @@
 // Docker swap notice: containers with a memory limit but unlimited swap (they can fill all of the swap).
 // Computed when the settings page or the dashboard loads, never by the sampler. The result is
 // kept for 30 seconds so a page reload does not run the docker CLI again.
+// swapctl.sh deletes the cache when create/on/off/delete is done.
 //
 // dockerd checks for swap limit support in its own cgroup, and a dockerd in the root cgroup never has
 // memory.swap.max there, so `docker info` says "No swap limit support" and every container with a
@@ -62,10 +63,10 @@ function swap_manager_docker_notice_html(): string {
   $html = '<div id="swapdocker" style="border:1px solid #e67e22; padding:8px 12px; margin:12px 0;">'
         . '<strong>&#9888; '._('Containers with a memory limit can use all of the swap').'</strong>';
   if ($n['warning'])
-    $html .= '<p style="margin:6px 0">'._('Docker can\'t apply swap limits here (it reports "No swap limit support", dockerd runs in the root cgroup), so a container started with a memory limit can still fill the whole swap, and --memory-swap is ignored (ex. --memory=2g can use all of the swap).').' '
+    $html .= '<p style="margin:6px 0">'._('Docker can\'t apply swap limits here (it reports "No swap limit support", dockerd runs in the root cgroup), so a container started with a memory limit can still fill the whole swap, and --memory-swap is ignored (e.g. --memory=2g can use all of the swap).').' '
            . '<a href="https://github.com/moby/moby/issues/51480" target="_blank" rel="noopener">moby/moby#51480</a></p>';
   else
-    $html .= '<p style="margin:6px 0">'._('These containers were created before swap limits worked, or with --memory-swap -1: recreate a container (Apply in its template) to get Docker\'s default, or add --memory-swap if -1 was intended (ex. --memory=2g --memory-swap=2g keeps it out of swap).').'</p>';
+    $html .= '<p style="margin:6px 0">'._('These containers were created before swap limits worked, or with --memory-swap -1: recreate a container (Apply in its template) to get Docker\'s default, or add --memory-swap if -1 was intended (e.g. --memory=2g --memory-swap=2g keeps it out of swap).').'</p>';
   $html .= '<table style="width:auto"><thead><tr><th>'._('Container').'</th><th>'._('Memory limit').'</th><th>'._('Swap in use now').'</th></tr></thead><tbody>';
   foreach ($n['containers'] as $c)
     $html .= '<tr><td>'.$e($c['name']).'</td><td>'.swap_manager_human($c['limit']).'</td><td>'.($c['swap'] === null ? '-' : swap_manager_human($c['swap'])).'</td></tr>';

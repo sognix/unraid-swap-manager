@@ -87,8 +87,9 @@ case "$1" in
   locations) locations ;;   # TSV, one line per mounted location (settings page list)
   # $DATA/pending is set by exec.php before the detached start; it bridges the gap until lock().
   # exec.php rotates the log before it starts these (it holds the log open for the redirect).
-  create|on|delete) echo "== $(date '+%F %T') $1"; trap 'rm -f "$DATA/pending" "$DATA/create.pid"' EXIT; load; lock; "$1" ;;
+  # docker-notice.json: the cached Docker notice (include/docker.php) depends on swap being active, drop it when done
+  create|on|delete) echo "== $(date '+%F %T') $1"; trap 'rm -f "$DATA/pending" "$DATA/create.pid" "$DATA/docker-notice.json"' EXIT; load; lock; "$1" ;;
   # off needs no load(): it uses $DATA/active, so it works with a broken cfg or a stopped array
-  off)      echo "== $(date '+%F %T') off"; trap 'rm -f "$DATA/pending"' EXIT; lock; off ;;
+  off)      echo "== $(date '+%F %T') off"; trap 'rm -f "$DATA/pending" "$DATA/docker-notice.json"' EXIT; lock; off ;;
   *) echo "usage: swapctl.sh status|state|recorded|create|on|off|delete|autostart|autostop|history|locations|selftest"; exit 1 ;;
 esac
