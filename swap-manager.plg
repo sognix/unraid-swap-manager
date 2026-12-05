@@ -47,6 +47,7 @@ exit 0
 <FILE Name="&cache;/sampler.sh"><URL>&raw;/scripts/sampler.sh</URL><SHA256>e21cb9fa6bce34593fec780c3674e760c4741515a59fa80eb6ebdab1a06340a5</SHA256></FILE>
 <FILE Name="&cache;/utils.sh"><URL>&raw;/scripts/lib/utils.sh</URL><SHA256>d3bbe33498127f25635f89c140f6805284a9e793c485b856bc7ae7e019056754</SHA256></FILE>
 <FILE Name="&cache;/swapon.sh"><URL>&raw;/scripts/lib/swapon.sh</URL><SHA256>730449cf514a6bb2a2394e06caa111275ef6b83cc7dad5f659e7d09783d33a91</SHA256></FILE>
+<FILE Name="&cache;/locations.sh"><URL>&raw;/scripts/lib/locations.sh</URL><SHA256>828fbd4ae63b93c782a812a1ee7d429579d13e3e70ff6b83434ea7afeaf3cd55</SHA256></FILE>
 <FILE Name="&cache;/swapoff.sh"><URL>&raw;/scripts/lib/swapoff.sh</URL><SHA256>4256e0b615d56ab1fa70b8df91a96d9f26aba4d6c91efe2798d2685f0f0f273a</SHA256></FILE>
 <FILE Name="&cache;/exec.php"><URL>&raw;/include/exec.php</URL><SHA256>319f8df622789e6cb5ebf12dba8e7949f936d2294798d5b2fc44508e7a92bdd7</SHA256></FILE>
 <FILE Name="&cache;/sparkline.php"><URL>&raw;/include/sparkline.php</URL><SHA256>0a5dea04c8d9a0d2e29fdb47d8e96a2c7cb3110afd4708c716cda4a10c14c6ec</SHA256></FILE>
@@ -66,6 +67,7 @@ exit 0
 <FILE Name="&plugdir;/scripts/sampler.sh" Mode="0755"><LOCAL>&cache;/sampler.sh</LOCAL></FILE>
 <FILE Name="&plugdir;/scripts/lib/utils.sh"><LOCAL>&cache;/utils.sh</LOCAL></FILE>
 <FILE Name="&plugdir;/scripts/lib/swapon.sh"><LOCAL>&cache;/swapon.sh</LOCAL></FILE>
+<FILE Name="&plugdir;/scripts/lib/locations.sh"><LOCAL>&cache;/locations.sh</LOCAL></FILE>
 <FILE Name="&plugdir;/scripts/lib/swapoff.sh"><LOCAL>&cache;/swapoff.sh</LOCAL></FILE>
 <FILE Name="&plugdir;/include/exec.php"><LOCAL>&cache;/exec.php</LOCAL></FILE>
 <FILE Name="&plugdir;/include/sparkline.php"><LOCAL>&cache;/sparkline.php</LOCAL></FILE>

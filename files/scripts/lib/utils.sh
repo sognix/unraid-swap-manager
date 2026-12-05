@@ -52,11 +52,51 @@ tmp_warn() {
   esac
 }
 
-# Filesystem type of the deepest existing parent directory (pool not mounted -> tmpfs/rootfs)
+# Filesystem type of the deepest existing parent directory (pool not mounted -> tmpfs/rootfs);
+# $2=another findmnt column of that filesystem, e.g. UUID
 fs_of() {
   local p=$1
   while [ ! -d "$p" ]; do p=$(dirname "$p"); done
-  findmnt -T "$p" -no FSTYPE
+  findmnt -T "$p" -no "${2:-FSTYPE}"
+}
+
+# The location check, used by Create (load) and by the Locations list on the settings page
+# (locations.sh), so both always give the same verdict. Sets FS (the filesystem really mounted
+# under the path), VERDICT and REASON; returns 1 when a swapfile is not possible there.
+#   not possible  load() refuses it (every action)
+#   discouraged   works, Create prints the reason as a WARNING (the user decides)
+#   ok            the list adds the media type (recommended for NVMe/SSD, possible for HDD)
+# For btrfs it also sets BTRFS_PROFILES (data profiles, e.g. "single") and BTRFS_DEVICES.
+# shellcheck disable=SC2034  # VERDICT and BTRFS_* are read by create() and locations.sh
+location_check() { # $1=path $2=bind_mode (direct|loop)
+  local d
+  FS=$(fs_of "$1") VERDICT=ok REASON='' BTRFS_PROFILES='' BTRFS_DEVICES=''
+  case $FS in
+    xfs|ext4|btrfs) ;;
+    zfs) VERDICT="not possible" REASON="location is on zfs - use a zvol instead: set fs=zfs and the pool name"; return 1 ;;
+    *) VERDICT="not possible" REASON="location is on '$FS' - that filesystem does not support a swapfile"; return 1 ;;
+  esac
+  [ "$2" = loop ] && [ "$FS" != btrfs ] && { VERDICT="not possible" REASON="bind_mode=loop only works on btrfs (path is on $FS)"; return 1; }
+  # btrfs, direct binding: the kernel accepts a swapfile only if every extent is in a block group with
+  # the single data profile and all of them are on one device (btrfs_swap_activate() in fs/btrfs/inode.c:
+  # "swapfile must have single data profile", "swapfile must be on one device"). Loop mode does not
+  # hand the kernel a swapfile but a loop device, so these rules do not apply there.
+  [ "$FS" = btrfs ] && d=/sys/fs/btrfs/$(fs_of "$1" UUID)
+  if [ -n "$d" ] && [ -d "$d/devices" ]; then
+    BTRFS_PROFILES=$(find "$d/allocation/data" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | paste -sd' ')
+    BTRFS_DEVICES=$(find "$d/devices" -mindepth 1 -maxdepth 1 | wc -l)
+    if [ "$2" != loop ] && [ -n "$BTRFS_PROFILES" ] && [ "$BTRFS_PROFILES" != single ]; then
+      VERDICT="not possible" REASON="location is on btrfs with the data profile '$BTRFS_PROFILES' - the kernel refuses a swapfile there (\"swapfile must have single data profile\"), ex. a RAID1 pool. Use a single-device pool or an unassigned disk (or loop mode, not recommended)"
+      return 1
+    elif [ "$2" != loop ] && ((BTRFS_DEVICES > 1)); then
+      VERDICT=discouraged REASON="btrfs with $BTRFS_DEVICES devices - the kernel accepts the swapfile only if all of it happens to be on one device (\"swapfile must be on one device\"), which cannot be chosen, so Enable may fail. A single-device pool is safer"
+      return 0
+    fi
+  fi
+  if [[ $1 =~ ^(/mnt/disk[0-9]+)(/|$) ]]; then
+    VERDICT=discouraged REASON="${BASH_REMATCH[1]} is an array disk - every swap write also writes parity and the disk has to spin up. A pool or an unassigned SSD is better, ex. /mnt/cache/.swap"
+  fi
+  return 0
 }
 
 load() {
@@ -78,23 +118,17 @@ load() {
   [[ $BIND_MODE =~ ^(direct|loop)$ ]] || die "bind_mode: direct|loop only"
 
   if [ "$FS" = zfs ]; then
+    [ "$BIND_MODE" = loop ] && die "bind_mode=loop only works on btrfs (path is on zfs)"
     SWAPPATH=/dev/zvol/$ZPOOL/swap-manager
   else
     valid_location "$LOCATION" || die "location: absolute path of A-Z a-z 0-9 _ . - segments only, no '..'"
     SWAPPATH=$LOCATION/$NAME
     PART=$SWAPPATH.part
     # auto: use the filesystem really mounted under the path (fs_of walks up to the
-    # deepest existing parent directory). Only these support a swapfile; anything
-    # else (FAT, tmpfs, ...) is refused with the real type in the message.
-    FS=$(fs_of "$LOCATION")
-    case $FS in
-      xfs|ext4|btrfs) ;;
-      zfs) die "location is on zfs - use a zvol instead: set fs=zfs and the pool name" ;;
-      *) die "location is on '$FS' - that filesystem does not support a swapfile" ;;
-    esac
+    # deepest existing parent directory). Only xfs, ext4 and btrfs support a swapfile;
+    # anything else (FAT, tmpfs, ...) is refused with the real type in the message.
+    location_check "$LOCATION" "$BIND_MODE" || die "$REASON"
   fi
-  # checked after the detection: FS is the real filesystem here, not the cfg value 'auto'
-  [ "$BIND_MODE" = loop ] && [ "$FS" != btrfs ] && die "bind_mode=loop only works on btrfs (path is on $FS)"
   return 0
 }
 
