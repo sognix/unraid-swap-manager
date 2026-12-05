@@ -103,13 +103,14 @@ load() {
   SIZE_GB=$(cfg size_gb);     LOCATION=$(cfg location);   NAME=$(cfg name)
   FS=$(cfg fs);               ZPOOL=$(cfg zpool);         AUTOSTART=$(cfg autostart)
   NOTIFY_INFO=$(cfg notify_info)
-  SWAPPINESS=$(cfg swappiness); BIND_MODE=$(cfg bind_mode)
+  SWAPPINESS=$(cfg swappiness); BIND_MODE=$(cfg bind_mode); PRIORITY=$(cfg priority)
 
   # tolerate trailing whitespace and slashes from the form input
   LOCATION=$(printf '%s' "$LOCATION" | sed -e 's/[[:space:]]*$//' -e 's|/*$||')
 
   [[ $SIZE_GB =~ ^[0-9]{1,4}$ ]] && SIZE_GB=$((10#$SIZE_GB)) && ((SIZE_GB >= 1 && SIZE_GB <= 128)) || die "size_gb: 1-128 only"
   [[ $SWAPPINESS =~ ^[0-9]{1,3}$ ]] && SWAPPINESS=$((10#$SWAPPINESS)) && ((SWAPPINESS <= 200)) || die "swappiness: 0-200 only"
+  [[ $PRIORITY =~ ^[0-9]{1,5}$ ]] && PRIORITY=$((10#$PRIORITY)) && ((PRIORITY <= 32767)) || die "priority: 0-32767 only"
   [[ $NAME =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || die "name: only A-Z a-z 0-9 _ . -"
   [[ $ZPOOL =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || die "zpool: invalid name"
   [[ $FS =~ ^(auto|zfs)$ ]] || die "fs: auto|zfs only"
