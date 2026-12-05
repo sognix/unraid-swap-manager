@@ -101,6 +101,15 @@ _(vm.swappiness, 0-200)_:
 > saves and applies it immediately. The value is set whenever this plugin enables
 > swap.
 
+_(Swap priority, 0-32767)_:
+: <input type="number" name="#priority" class="narrow" min="0" max="32767" value="<?=$h('priority')?>">
+
+> Priority of the swapfile when this plugin enables it (swapon -p). The kernel fills
+> swap with the highest priority first and uses lower ones only when that one is full.
+> The default 10 is below zram swap (priority 100 in the ZRAM plugin), so the disk only
+> gets what zram cannot hold. Save priority stores it; it applies the next time swap is
+> enabled (Disable, then Enable).
+
 _(Binding)_:
 : <select name="#bind_mode">
   <?=mk_option($cfg['bind_mode'], 'direct', _('direct (recommended)'))?>
@@ -113,10 +122,11 @@ _(Binding)_:
 > see the full warning below.
 
 > Default fills all fields of this section with their default values without
-> saving them: Save swappiness stores the swappiness, Create swapfile the others.
+> saving them: Save swappiness stores the swappiness, Save priority the priority,
+> Create swapfile the others.
 
 <input type="button" value="_(Default)_" onclick="swapSettingsDefault()">
-: <input type="button" value="_(Save swappiness)_" onclick="swapSwappiness()">
+: <span style="display:flex; flex-wrap:wrap; gap:8px;"><input type="button" value="_(Save swappiness)_" onclick="swapSwappiness()"><input type="button" value="_(Save priority)_" onclick="swapPriority()"></span>
 
 &nbsp;
 : <span style="display:flex; flex-wrap:wrap; gap:8px;"><input type="button" id="btn-create" value="_(Create swapfile)_" onclick="swapAction('create')"><input type="button" id="btn-on" value="_(Enable)_" onclick="swapAction('on')" disabled><input type="button" id="btn-off" value="_(Disable)_" onclick="swapAction('off')" disabled><input type="button" id="btn-delete" value="_(Delete swapfile)_" onclick="swapAction('delete')" disabled></span>
@@ -245,13 +255,18 @@ function swapFillDefaults(keys) {
 }
 // Default only fills in the values, nothing is stored until Save swappiness or Create swapfile
 function swapSettingsDefault() {
-  swapFillDefaults(['size_gb', 'location', 'name', 'fs', 'zpool', 'swappiness', 'bind_mode']);
+  swapFillDefaults(['size_gb', 'location', 'name', 'fs', 'zpool', 'swappiness', 'priority', 'bind_mode']);
   $('select[name="#bind_mode"]').trigger('change'); // updates the loop mode warning
 }
 function swapSwappiness() { // the swappiness field has its own save button - the only writer for this value
   $.post(swapAjax, {action: 'swappiness', swappiness: $('input[name="#swappiness"]').val()},
     function(r) { swapMsg(r, !/invalid|Error/i.test(r)); })
    .fail(function(x) { swapMsg('Error ' + x.status, false); });
+}
+function swapPriority() { // like swappiness: own save button, applied the next time swap is enabled
+  $.post(swapAjax, {action: 'priority', priority: $('input[name="#priority"]').val()},
+    function(r) { swapMsg(r, true); })
+   .fail(function(x) { swapMsg(x.responseText || 'Error ' + x.status, false); });
 }
 // the history fields have their own buttons, like swappiness: Default only fills in the
 // defaults, Save stores them and restarts/stops the sampler

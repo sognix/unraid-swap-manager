@@ -55,6 +55,17 @@ if ($a === 'status' || $a === 'state') {
     exec('sysctl -w vm.swappiness=' . (int)$v . ' >/dev/null 2>&1');
     echo 'vm.swappiness saved and applied: ' . (int)$v;
   }
+} elseif ($a === 'priority') {
+  // own save button like swappiness; used by swapon -p the next time swap is enabled
+  $v = $_POST['priority'] ?? '';
+  if (!preg_match('/^[0-9]{1,5}$/', $v) || (int)$v > 32767) {
+    http_response_code(400);
+    echo 'invalid priority (0-32767)';
+  } else {
+    swap_cfg_write(['priority' => (string)(int)$v]);
+    exec(escapeshellarg($ctl) . ' recorded >/dev/null 2>&1', $o, $active);
+    echo 'swap priority saved: ' . (int)$v . ($active === 0 ? ' - applies after the next Disable and Enable' : ' - applied when swap is enabled');
+  }
 } elseif (in_array($a, ['create', 'on', 'off', 'delete'], true)) {
   if ($a === 'create') {
     // Create is coupled to the swap fields: always use the values shown on the page

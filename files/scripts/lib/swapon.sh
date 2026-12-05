@@ -107,7 +107,7 @@ on() {
     elif [ "$FS" = btrfs ]; then
       hint=" (kernel: $(dmesg 2>/dev/null | grep -i 'swapfile' | tail -n 1))"
     fi
-    swapon "$target" || { [ -n "$newloop" ] && losetup -d "$target"; die "swapon failed: $target$hint"; }
+    swapon -p "$PRIORITY" "$target" || { [ -n "$newloop" ] && losetup -d "$target"; die "swapon failed: $target (priority $PRIORITY)$hint"; }
   fi
   # remember the device that is really active, independent of the cfg:
   # do_swapoff/autostop use this, so changing the cfg can never orphan active swap

@@ -32,6 +32,12 @@ A bar below the graph shows the current usage, on both the settings page and the
 Changing the size: Disable → change size → Create. There is no resize; creating a new
 swapfile replaces the old one (only possible while swap is disabled).
 
+Swap priority: the swapfile is enabled with `swapon -p <priority>` (default 10, set under Swap
+Settings). The ZRAM plugin puts its zram swap at priority 100 and its own disk swap at 10
+(`src/zram_init.sh` lines 251 and 303 in
+[johnpwhite/unraid-plg-zram](https://github.com/johnpwhite/unraid-plg-zram/blob/d6a886c/src/zram_init.sh#L251)),
+so with both installed the kernel fills zram first and uses the disk only for the overflow.
+
 ## Filesystem compatibility
 
 | Location on Unraid | Swapfile directly? | Note |
