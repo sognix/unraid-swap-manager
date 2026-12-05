@@ -13,3 +13,6 @@ AI/TESTSYSTEM.md
 # Local release helper (asks the local LLM for release notes)
 tools/release.py
 __pycache__/
+
+# Local notes: planned changes
+AI/FUTURE-IMPL.md
