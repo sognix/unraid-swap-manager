@@ -36,6 +36,8 @@ create() {
   fi
 
   tmp_warn
+  # load() ran location_check: "not possible" was refused there, "discouraged" is only a warning
+  [ "$VERDICT" = discouraged ] && echo "WARNING: $REASON"
   mover_check
   # the filesystem check happens in load(): FS is the type really mounted under the
   # path (auto). tmp_warn and the fs-specific paths below rely on that.

@@ -5,6 +5,7 @@ SRCDIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$SRCDIR/lib/utils.sh"
 source "$SRCDIR/lib/swapon.sh"
 source "$SRCDIR/lib/swapoff.sh"
+source "$SRCDIR/lib/locations.sh"
 
 status_tail() {
   if recorded_active; then
@@ -83,10 +84,11 @@ case "$1" in
   autostart) rotate_log; ( autostart "$2" ) || notify alert "Swap Manager: autostart failed" "swap could not be enabled - check the Swap Manager status page" ;;
   autostop)  rotate_log; ( autostop ) || notify alert "Swap Manager: array-stop hook failed" "swap could not be disabled - the array stop may hang" ;;
   status)   status ;;
+  locations) locations ;;   # TSV, one line per mounted location (settings page list)
   # $DATA/pending is set by exec.php before the detached start; it bridges the gap until lock().
   # exec.php rotates the log before it starts these (it holds the log open for the redirect).
   create|on|delete) echo "== $(date '+%F %T') $1"; trap 'rm -f "$DATA/pending" "$DATA/create.pid"' EXIT; load; lock; "$1" ;;
   # off needs no load(): it uses $DATA/active, so it works with a broken cfg or a stopped array
   off)      echo "== $(date '+%F %T') off"; trap 'rm -f "$DATA/pending"' EXIT; lock; off ;;
-  *) echo "usage: swapctl.sh status|state|recorded|create|on|off|delete|autostart|autostop|history|selftest"; exit 1 ;;
+  *) echo "usage: swapctl.sh status|state|recorded|create|on|off|delete|autostart|autostop|history|locations|selftest"; exit 1 ;;
 esac

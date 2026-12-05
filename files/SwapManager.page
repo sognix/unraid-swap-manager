@@ -4,6 +4,28 @@ Icon="icon-nvme"
 Tag="icon-nvme"
 ---
 <?PHP
+// Candidate locations for the swapfile: one line per mounted location, built by swapctl.sh (lib/locations.sh)
+// when the page loads. Fields: path, kind, media, filesystem, layout, free GB, verdict, reason
+function swap_locations_table() {
+  $out = shell_exec('/usr/local/emhttp/plugins/swap-manager/scripts/swapctl.sh locations 2>/dev/null');
+  $mark = ['recommended' => ['&#10003;', '#2e7d32'], 'possible' => ['~', ''], 'discouraged' => ['!', '#e67e22'], 'not possible' => ['&#10007;', '#c0392b']];
+  $rows = '';
+  foreach (explode("\n", trim((string)$out)) as $l) {
+    $f = explode("\t", $l);
+    if (count($f) != 8) continue;
+    [$path, $kind, $media, $fs, $layout, $free, $verdict, $reason] = array_map(fn($x) => htmlspecialchars($x, ENT_QUOTES), $f);
+    $ok = $verdict !== 'not possible';
+    $sym = $mark[$f[6]] ?? ['', ''];
+    $js = htmlspecialchars(json_encode($f[0] . '/.swap'), ENT_QUOTES);   // JS string inside an HTML attribute
+    $btn = $ok ? "<input type=\"button\" value=\"" . _('Use') . "\" onclick=\"swapUseLocation($js)\">" : '';
+    $detail = $fs . ($layout !== '-' ? " ($layout)" : '');
+    $rows .= "<tr><td>$btn</td><td><code>$path</code></td><td>$media</td><td>$detail</td><td>{$free} GB</td>"
+          . "<td style=\"white-space:normal; min-width:22em; color:{$sym[1]}\"><strong>{$sym[0]} $verdict</strong><br><span style=\"opacity:0.85\">$reason</span></td></tr>";
+  }
+  if ($rows === '') return '<em>' . _('No mounted locations found - start the array first.') . '</em>';
+  return '<table id="swaploc" style="width:100%"><thead><tr><th></th><th>' . _('Location') . '</th><th>' . _('Media') . '</th><th>' . _('Filesystem') . '</th><th>' . _('Free') . '</th><th>' . _('Verdict and why') . '</th></tr></thead><tbody>' . $rows . '</tbody></table>';
+}
+
 $plugin = 'swap-manager';
 $cfg = parse_plugin_cfg($plugin);   // default.cfg + /boot/config/plugins/swap-manager/swap-manager.cfg
 $h = fn($k) => htmlspecialchars($cfg[$k] ?? '', ENT_QUOTES);
@@ -67,6 +89,24 @@ _(Path)_:
 > action that moves files off this disk (the mover would move the active swapfile);
 > such locations are refused. A hidden top-level directory such as
 > /mnt/cache/.swap is never touched by the mover.
+
+_(Locations)_:
+: <?=swap_locations_table()?>
+
+> Mounted locations the swapfile could go to, with the media type (NVMe, SSD or HDD,
+> read from the drive), the filesystem, the free space and a verdict with the reason.
+> The verdict comes from the same check Create runs: Create refuses "not possible" and
+> creates a "discouraged" swapfile with a warning. Use fills Path with a hidden top-level
+> folder on that location (for example /mnt/cache/.swap), which the mover never touches.
+> recommended: NVMe or SSD on xfs, ext4 or single-device btrfs. possible: an HDD-only pool
+> or unassigned disk, slow and always spinning while swap is used. discouraged: an array
+> disk (/mnt/diskN), because every swap write also writes parity and the disk spins up; a
+> btrfs pool with several devices and the single data profile, because the kernel accepts
+> the swapfile only if all of it lands on one device. not possible: btrfs with another data
+> profile such as RAID1 (kernel: "swapfile must have single data profile"), ZFS (use the
+> zvol option), /mnt/user, FAT and network shares. The btrfs rules apply to the direct
+> Binding; with loop mode the list and Create only require btrfs. The list uses the saved
+> settings and is read when the page loads; reload it after mounting a disk.
 
 _(File name)_:
 : <input type="text" name="#name" value="<?=$h('name')?>">
@@ -271,6 +311,11 @@ function swapHistorySave() {
       else swapHistGraph = swapHistory('#swaphistchart', {height: 160, range: +data.history_range});
     }
   }).fail(function(x) { swapMsg(x.responseText || 'Error ' + x.status, false, '#swaphistmsg'); });
+}
+// Use in the locations table: the hidden top-level folder of that location goes into Path
+function swapUseLocation(path) {
+  $('input[name="#location"]').val(path);
+  swapMsg('Path set to ' + path + ' - press Create swapfile to use it', true);
 }
 function swapAction(a) {
   var data = {action: a};

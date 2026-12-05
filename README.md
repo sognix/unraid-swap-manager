@@ -47,6 +47,23 @@ swapfile replaces the old one (only possible while swap is disabled).
 | USB boot stick (`/boot`) | ❌ | FAT/exFAT do not support swapfiles; flash wear |
 | Network shares (NFS/SMB, `/mnt/remotes`) | ❌ | No fixed block mapping; the kernel refuses swapfiles there |
 
+Choosing the location: the Locations list under Path on the settings page shows every mounted
+pool, array disk and unassigned disk with its media type (NVMe, SSD or HDD, read from the drive),
+filesystem, free space and a verdict with the reason. "Use" fills Path with a hidden top-level
+folder on that location (for example `/mnt/cache/.swap`), which the mover never touches. The
+verdict comes from the location check that Create runs (`location_check` in `utils.sh`), so the
+list and Create always agree:
+
+| Verdict | When | Create | Example |
+|---|---|---|---|
+| recommended | NVMe or SSD on xfs, ext4 or single-device btrfs | creates it | `/mnt/cache/.swap` on an NVMe pool |
+| possible | HDD-only pool or unassigned disk (or a media type that could not be detected) | creates it | `/mnt/disks/backup_hdd/.swap` |
+| discouraged | array disk (parity writes, spin-up); btrfs with several devices and the `single` data profile (the kernel accepts it only if the whole swapfile lands on one device) | creates it with a warning | `/mnt/disk1/.swap` |
+| not possible | btrfs with any other data profile (RAID1, RAID10, DUP, ...: "swapfile must have single data profile" in `btrfs_swap_activate()`), ZFS (as a file), `/mnt/user`, FAT/exFAT/NTFS, network shares | refuses it | `/mnt/user/system/swap` |
+
+The two btrfs rules are the kernel's (`btrfs_swap_activate()` in `fs/btrfs/inode.c`) and apply to the direct
+binding. In loop mode the kernel gets a loop device, not a swapfile, so the list and Create only require btrfs there.
+
 **Warning about a ZFS zvol:** per the OpenZFS FAQ, even a zvol as a swap device is
 **not deadlock-safe** on Linux (openzfs/zfs#7734). The plugin creates it as the FAQ
 recommends (`-b <page size>`, `logbias=throughput`, `sync=always`,
@@ -102,6 +119,7 @@ files/scripts/sampler.sh          background sampler for the usage history (24h 
 files/scripts/lib/utils.sh        shared helpers (config validation, notifications, state checks)
 files/scripts/lib/swapon.sh       create/enable/autostart logic
 files/scripts/lib/swapoff.sh      disable/manual-off/autostop logic
+files/scripts/lib/locations.sh    Locations list on the settings page (media type, layout, free space; verdict from location_check)
 files/event/disks_mounted         emhttpd hook: enable swap after the array mounted the pools
 files/event/started               emhttpd hook: second autostart attempt (swapfiles on Unassigned Devices)
 files/event/stopping_svcs         emhttpd hook: disable swap before UD and the array unmount their disks
