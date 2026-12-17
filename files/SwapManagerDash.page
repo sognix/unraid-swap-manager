@@ -16,12 +16,17 @@ if ($history) {
 }
 // Docker cannot limit swap per container here (see include/docker.php): one line, only when it applies
 $dn = swap_manager_docker_notice();
+$dnNote = null;
 if ($dn !== null && $dn['containers']) {
   $n = count($dn['containers']);
   // same distinction as the notice on the settings page (swap_manager_docker_notice_html)
   $dnTip = $dn['warning'] ? _('Docker reports no swap limit support: these containers can use all of the swap')
                         : _('These containers were created before swap limits worked, or with --memory-swap -1: recreate them (Apply in the template)');
-  $body .= "<tr><td style=\"font-size:0.9em\"><a href=\"/Dashboard/Settings/Utilities/SwapManager\" title=\"" . htmlspecialchars($dnTip, ENT_QUOTES) . "\">&#9888; $n " . _('container(s) with a memory limit can use all of the swap') . "</a></td></tr>";
+  $dnLink = "<a href=\"/Dashboard/Settings/Utilities/SwapManager\" title=\"" . htmlspecialchars($dnTip, ENT_QUOTES) . "\">";
+  $dnText = "$n " . _('container(s) with a memory limit can use all of the swap');
+  // with the graph: history.js puts it under the usage bar (icon under the percentage, text under the bar)
+  if ($history) $dnNote = ["icon" => "{$dnLink}&#9888;</a>", "text" => "{$dnLink}{$dnText}</a>"];
+  else $body .= "<tr><td style=\"font-size:0.9em\">{$dnLink}&#9888; {$dnText}</a></td></tr>";
 }
 $mytiles['swap-manager']['column2'] = <<<EOT
 <tbody title="_(Swap Manager)_">
@@ -52,7 +57,7 @@ EOT;
 <script src="/plugins/swap-manager/include/history.js"></script>
 <script>
 // range = cfg history_range (History Settings on the settings page)
-$(function() { swapHistory('#swapdashchart', {height: 140, range: <?=$range?>}); });
+$(function() { swapHistory('#swapdashchart', {height: 140, range: <?=$range?>, note: <?=json_encode($dnNote)?>}); });
 </script>
 <?else:?>
 <script>

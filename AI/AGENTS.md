@@ -5,9 +5,10 @@ code works, why it is built this way, and how the maintainer wants changes made.
 
 ## What it is
 
-An Unraid plugin (Unraid 6.12+, developed against 7.x) that creates and manages one swapfile (xfs, ext4,
-btrfs) or one ZFS zvol from the webGUI, follows the array lifecycle (on after array start, off before
-array stop), records a usage history, and shows which Docker containers use swap.
+An Unraid plugin (Unraid 6.12 up to any 7.x, developed against 7.x) that creates and manages one
+swapfile (xfs, ext4, btrfs) or one ZFS zvol from the webGUI, follows the array lifecycle (on after
+array start, off before array stop), records a usage history, and shows which Docker containers use
+swap. `max="7.999.999"` in the plg blocks Unraid 8 on purpose: Unraid 8 gets a separate repo.
 
 ## Layout
 

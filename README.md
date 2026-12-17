@@ -8,7 +8,7 @@ and a dashboard tile. Swap follows the array lifecycle automatically: it is enab
 the array start and disabled before the array stop, so a swapfile on a pool never blocks
 unmounting.
 
-Target: Unraid 6.12+, tested against 7.x.
+Target: Unraid 6.12 to 7.x (any 7.x), tested against 7.x. Unraid 8 is not supported: the plugin refuses to install there.
 
 ## Install
 

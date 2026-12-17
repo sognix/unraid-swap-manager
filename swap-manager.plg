@@ -15,7 +15,7 @@
 <!ENTITY cache     "/boot/config/plugins/&name;/&version;">
 ]>
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;"
-        pluginURL="&pluginURL;" support="&support;" min="6.12.0" icon="icon-nvme">
+        pluginURL="&pluginURL;" support="&support;" min="6.12.0" max="7.999.999" icon="icon-nvme">
 
 <CHANGES>
 ###2026.12.05

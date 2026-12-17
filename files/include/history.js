@@ -1,6 +1,7 @@
 // history.js — swap usage history graph, shared by the settings page and the dashboard tile.
 // Data from exec.php (action=history); drawn in the browser so the hover tooltip works.
 // Usage: var g = swapHistory(chartElement, {height: 160, range: 300}); g.range(3600);
+// opts.note (optional): {icon: html, text: html}, a line under the usage bar (dashboard: Docker notice).
 // The range (seconds: 300, 3600, 86400) is a setting (cfg history_range), not chosen here.
 
 function swapHuman(kb) {
@@ -86,11 +87,19 @@ function swapHistory(chart, opts) {
     var d = st.data, pct = d.total ? Math.round(d.used / d.total * 100) : 0;
     var txt = d.total ? swapHuman(d.used) + ' / ' + swapHuman(d.total) : 'no swap active';
     var alert = d.critical > 0 && pct >= d.critical ? '#f0000c' : (d.warning > 0 && pct >= d.warning ? '#e68a00' : '');
-    return '<div style="display:flex; align-items:center; gap:6px; margin:8px ' + g.R + 'px 14px 0; font-size:12px;">' +
+    var row = function(bottom) {
+      return '<div style="display:flex; align-items:center; gap:6px; margin:8px ' + g.R + 'px ' + bottom + 'px 0; font-size:12px;">';
+    };
+    var html = row(opts.note ? 0 : 14) +
            '<span style="width:' + (g.L - 6) + 'px; flex:none; text-align:right; color:' + (alert || '#4f8a10') + ';">' + pct + '%</span>' +
            '<div style="flex:1; height:12px; background:var(--usage-disk-background-color, rgba(128,128,128,0.3));">' +
            '<div style="height:100%; width:' + pct + '%; background:' + (alert || 'var(--gray-400, #909090)') + ';"></div></div>' +
            '<span style="white-space:nowrap;">' + txt + '</span></div>';
+    // note: icon in the percentage column (the hidden "%" puts it under the number), text where the bar starts
+    if (opts.note) html += row(14) +
+           '<span style="width:' + (g.L - 6) + 'px; flex:none; text-align:right;">' + opts.note.icon + '<span style="visibility:hidden">%</span></span>' +
+           '<span>' + opts.note.text + '</span></div>';
+    return html;
   }
 
   // crosshair + tooltip: nearest sample to the pointer
