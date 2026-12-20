@@ -2,7 +2,7 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "swap-manager">
 <!ENTITY author    "sognix">
-<!ENTITY version   "2026.12.05">
+<!ENTITY version   "2026.12.20">
 <!ENTITY launch    "Settings/Utilities/SwapManager">
 <!ENTITY github    "https://github.com/sognix/unraid-swap-manager">
 <!ENTITY support   "https://github.com/sognix/unraid-swap-manager/issues">
@@ -18,6 +18,18 @@
         pluginURL="&pluginURL;" support="&support;" min="6.12.0" icon="icon-nvme">
 
 <CHANGES>
+###2026.12.20
+- Settings: Containers section now has a separator line and more spacing above it.
+- Settings: Status and log section now has a separator line and more spacing above it.
+- Dashboard: Docker notice now appears under the swap usage bar when the history graph is shown.
+- Dashboard: Docker notice warning icon now has a space before the container count.
+- Dashboard: The swap usage history graph can show a note line under the usage bar, aligned with the bar.
+- Dashboard: The swap usage bar has less bottom margin when a note is shown below it.
+- Fix: With autostart disabled, Swap Manager no longer loads the swap configuration, avoiding false autostart failures from an invalid or unmounted location.
+- Fix: Autostart failure alerts are sent only from the final autostart call, so early failed attempts do not create extra alerts.
+- Fix: Autostart failure alerts now include the last error reason.
+- Fix: Autostart failure alerts now remove the ERROR: prefix from the reported reason.
+- Fix: Autostart errors are written to the log so the reason can be seen in the status log.
 ###2026.12.05
 - Settings: The Path field now suggests hidden top-level folders on mounted pools, array disks, and unassigned disks, displaying media type, filesystem, layout, and free space.
 - Settings: A note appears next to the Path field while typing to indicate if the location is recommended, possible, discouraged, or not possible, using the same checks as the Create action.
@@ -54,19 +66,19 @@ exit 0
 </FILE>
 
 <!-- 2. Download to the USB stick (only if the file is not there yet) -->
-<FILE Name="&cache;/swapctl.sh"><URL>&raw;/scripts/swapctl.sh</URL><SHA256>2d82b7390c511b80162a75c5eb1e2c9b75a6451d718f96ef160e96a77b7b9ae2</SHA256></FILE>
+<FILE Name="&cache;/swapctl.sh"><URL>&raw;/scripts/swapctl.sh</URL><SHA256>dda277464a8e74928d23b51c6ee2086f665e263df4907b59d811a5d094d37cf0</SHA256></FILE>
 <FILE Name="&cache;/sampler.sh"><URL>&raw;/scripts/sampler.sh</URL><SHA256>e21cb9fa6bce34593fec780c3674e760c4741515a59fa80eb6ebdab1a06340a5</SHA256></FILE>
 <FILE Name="&cache;/utils.sh"><URL>&raw;/scripts/lib/utils.sh</URL><SHA256>9160f940e46ee7f1a5090b6df04612a2363e3e0807125b8c920cfafc7860bb11</SHA256></FILE>
-<FILE Name="&cache;/swapon.sh"><URL>&raw;/scripts/lib/swapon.sh</URL><SHA256>8c691d91d7101124459e524985a784578f478edd45c2dc7a53d004ac7f227e66</SHA256></FILE>
+<FILE Name="&cache;/swapon.sh"><URL>&raw;/scripts/lib/swapon.sh</URL><SHA256>e593647b57f557cb4730c3bc1c12b4c20131238229f55b19e3bc63a4739c4e51</SHA256></FILE>
 <FILE Name="&cache;/locations.sh"><URL>&raw;/scripts/lib/locations.sh</URL><SHA256>8d34388a2f75f5c40ba7af42341e9ef7b3b30a808081ccbd7dce8a5038f5ce60</SHA256></FILE>
 <FILE Name="&cache;/swapoff.sh"><URL>&raw;/scripts/lib/swapoff.sh</URL><SHA256>4256e0b615d56ab1fa70b8df91a96d9f26aba4d6c91efe2798d2685f0f0f273a</SHA256></FILE>
 <FILE Name="&cache;/exec.php"><URL>&raw;/include/exec.php</URL><SHA256>63568e1a879dfdc65869485aee20286c59df773283987ea05336a56616074992</SHA256></FILE>
 <FILE Name="&cache;/sparkline.php"><URL>&raw;/include/sparkline.php</URL><SHA256>7c8773230bec7c51f78eda5e8ec03bef94d4c23aa489a01a24b22db21156c20e</SHA256></FILE>
 <FILE Name="&cache;/docker.php"><URL>&raw;/include/docker.php</URL><SHA256>dd505c0ef05df04bf69904458e76f3c30897618c5e5e498a77aa5ed15ae81018</SHA256></FILE>
-<FILE Name="&cache;/history.js"><URL>&raw;/include/history.js</URL><SHA256>744ee735d61fdacad09dd03843606c0ceb0bab93f88ef143e75da6f6e458c0fc</SHA256></FILE>
+<FILE Name="&cache;/history.js"><URL>&raw;/include/history.js</URL><SHA256>f56c1a580b8baf922c9372181f6ed63d1165f2c1d8139c8623bd749ff0d4c28e</SHA256></FILE>
 <FILE Name="&cache;/default.cfg"><URL>&raw;/default.cfg</URL><SHA256>deeee28abc1261d946b7fa7777608dcb657507ef72e5aaa08cdc22e288c65874</SHA256></FILE>
-<FILE Name="&cache;/SwapManager.page"><URL>&raw;/SwapManager.page</URL><SHA256>27ad4e3fdd26b609ee473c0bc2abd75688cb316728f55177eeb55f1c9e4f4628</SHA256></FILE>
-<FILE Name="&cache;/SwapManagerDash.page"><URL>&raw;/SwapManagerDash.page</URL><SHA256>759a9a499d9e100f00756deddb5c2b79d679dd2e0c86afdfa39d6dd0ab66881c</SHA256></FILE>
+<FILE Name="&cache;/SwapManager.page"><URL>&raw;/SwapManager.page</URL><SHA256>04cf9e94104d50cd74d10179b85d436d6714d21e4dfcf24c39e54b70586ef53b</SHA256></FILE>
+<FILE Name="&cache;/SwapManagerDash.page"><URL>&raw;/SwapManagerDash.page</URL><SHA256>609d6f2fee8b6091721952e1448357cc02b5096ef5fa164dc9c000c1b405a154</SHA256></FILE>
 <FILE Name="&cache;/disks_mounted"><URL>&raw;/event/disks_mounted</URL><SHA256>05f6864f29b380b1247a8c6c7a09a47e1157503de978a194969d16244f75164a</SHA256></FILE>
 <FILE Name="&cache;/unmounting_disks"><URL>&raw;/event/unmounting_disks</URL><SHA256>06d89070db80a7522a5ca9b389aa1c710012f0e84652bd8adec37d6631f3129d</SHA256></FILE>
 <FILE Name="&cache;/started"><URL>&raw;/event/started</URL><SHA256>aabb6559c627a15e80719fab5eed9a5523b838843bd81d08b9b1205d87ecd791</SHA256></FILE>
