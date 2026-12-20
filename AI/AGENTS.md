@@ -97,6 +97,9 @@ Plugins run in alphabetical order and emhttpd waits for each hook.
 - `disks_mounted`: autostart. Unassigned Devices mounts its disks later in the same event
   ("unassigned.devices" sorts after "swap-manager"), so `started` runs autostart again (`final` reports a
   missing swapfile).
+- autostart reads the autostart setting before `load()`: with `no` it returns at once, so a location that
+  `load()` refuses is no failure there. With `yes`, a refusal by `load()` is reported by the `final` call
+  only, as one alert that carries the reason.
 - `stopping_svcs`: autostop (Docker/VMs already stopped, before UD unmounts). `unmounting_disks`: autostop
   again as a safety net. autostop never calls `load()` (a broken cfg must not break the array stop),
   waits for the lock, and aborts a running create.

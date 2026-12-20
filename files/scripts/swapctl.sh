@@ -82,7 +82,17 @@ case "$1" in
             else   # cfg not loadable (e.g. location not mounted): only what is known without it
               recorded_active && echo "swap=active" || echo "swap=inactive"; echo "file=missing"
             fi ;;
-  autostart) rotate_log; ( autostart "$2" ) || notify alert "Swap Manager: autostart failed" "swap could not be enabled - check the Swap Manager status page" ;;
+  # A failure (load() refuses the cfg or the location) is reported by the last call only ('final',
+  # the 'started' hook), with the reason: the first call may just be too early (location on an
+  # Unassigned Devices disk), and one failure is one alert.
+  autostart) rotate_log
+            if ! err=$( ( autostart "$2" ) 2>&1 >/dev/null ); then
+              echo "$err" >&2
+              if [ "$2" = final ]; then
+                err=${err##*$'\n'}; err=${err#ERROR: }
+                notify alert "Swap Manager: autostart failed" "swap could not be enabled: ${err:-unknown reason} - check the Swap Manager status page"
+              fi
+            fi ;;
   autostop)  rotate_log; ( autostop ) || notify alert "Swap Manager: array-stop hook failed" "swap could not be disabled - the array stop may hang" ;;
   status)   status ;;
   locations) locations ;;   # TSV, one line per mounted location (suggestions of the Path field)

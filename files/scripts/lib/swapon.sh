@@ -129,8 +129,10 @@ on() {
 # One-shot: no polling, no self-healing - problems notify the user.
 autostart() {
   [ -e "$DATA/manual_off" ] && return 0
+  # autostart off (the default): nothing to do. Asked before load(), so a location that cannot
+  # hold a swapfile is no failure on a system that does not use autostart.
+  [ "$(cfg autostart)" = no ] && return 0
   load
-  [ "$AUTOSTART" = yes ] || return 0
   is_active && return 0
   # a zvol's /dev/zvol link is created by udev asynchronously after the pool import
   [ "$FS" = zfs ] && udevadm settle -t 30
