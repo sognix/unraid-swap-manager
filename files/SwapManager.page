@@ -214,14 +214,14 @@ _(Graph range)_:
 </div>
 
 <!-- memory and swap per running container (docker.php); only while Docker runs and swap is active -->
-<div id="swapcontainers" style="margin:12px 0;<?=$dc === null ? ' display:none;' : ''?>">
+<div id="swapcontainers" style="margin:18px 0 12px; padding-top:18px; border-top:1px solid var(--table-border-color, rgba(128,128,128,0.3));<?=$dc === null ? ' display:none;' : ''?>">
 <strong>_(Containers)_</strong> <input type="button" value="_(Refresh)_" onclick="swapContainersLoad()" style="margin-left:8px">
 <div class="TableContainer" style="margin-top:6px">
 <table id="swapctable" class="unraid"><thead><tr><td data-k="unlimited" style="width:3em" title="_(Memory limit, but unlimited swap)_">&#9888;</td><td data-k="name">_(Name)_</td><td data-k="limit" style="text-align:right">_(Memory limit)_</td><td data-k="mem" style="text-align:right">_(Memory)_</td><td data-k="swap" style="text-align:right; padding-right:8px">_(Swap)_</td></tr></thead><tbody></tbody></table>
 </div>
 </div>
 
-<div style="margin:12px 0 0;"><strong>_(Status and log)_</strong></div>
+<div style="margin:18px 0 0; padding-top:18px; border-top:1px solid var(--table-border-color, rgba(128,128,128,0.3));"><strong>_(Status and log)_</strong></div>
 <pre id="swapstatus" style="margin-top:6px;">...</pre>
 
 <div id="loopwarn" style="display:none; border:1px solid #c0392b; padding:8px; margin:8px 0;">
